@@ -5,6 +5,7 @@ import { SheetMusicView } from "../components/SheetMusic/SheetMusicView";
 import { TransportControls } from "../components/Transport/TransportControls";
 import { SettingsPanel } from "../components/Transport/SettingsPanel";
 import { DevicePanel } from "../components/DevicePanel/DevicePanel";
+import { SightReadingView } from "./SightReadingView";
 import { useAppStore } from "../store/useAppStore";
 import type { LayoutMode } from "../store/useAppStore";
 import bus from "../engine/EventBus";
@@ -27,6 +28,19 @@ const TAB_TITLES: Record<LayoutMode, string> = {
 
 export function PracticeView() {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // "sight" swaps the practice workspace for the sight-reading drill. The app
+  // shell (header, MIDI panel, theme/fullscreen controls) stays mounted, so the
+  // selected MIDI keyboard keeps working across the switch.
+  const [view, setView] = useState<"practice" | "sight">("practice");
+
+  const openSightReading = useCallback(() => {
+    const playbackStatus = useAppStore.getState().status;
+    if (playbackStatus === "playing" || playbackStatus === "waiting") syncEngine.pause();
+    setSettingsOpen(false);
+    setView("sight");
+  }, []);
+
+  const closeSightReading = useCallback(() => setView("practice"), []);
 
   // ── 全屏 ─────────────────────────────────────────────────────────────────
   // 移动浏览器地址栏会吃掉高度，全屏后可视区域最大；iOS 上 requestFullscreen
@@ -158,8 +172,9 @@ export function PracticeView() {
     document.documentElement.dataset.theme = settings.theme;
   }, [settings.theme]);
 
-  // Spacebar: play / pause
+  // Spacebar: play / pause (practice view only)
   useEffect(() => {
+    if (view !== "practice") return;
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (e.code !== "Space" || tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
@@ -169,10 +184,11 @@ export function PracticeView() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [status, play, pause]);
+  }, [status, play, pause, view]);
 
-  // ArrowLeft / ArrowRight: seek to prev / next note onset
+  // ArrowLeft / ArrowRight: seek to prev / next note onset (practice view only)
   useEffect(() => {
+    if (view !== "practice") return;
     const handler = (e: KeyboardEvent) => {
       if (e.code !== "ArrowLeft" && e.code !== "ArrowRight") return;
       const tag = (e.target as HTMLElement).tagName;
@@ -191,7 +207,17 @@ export function PracticeView() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [seek]);
+  }, [seek, view]);
+
+  // Escape returns from the sight-reading drill to the practice workspace.
+  useEffect(() => {
+    if (view !== "sight") return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeSightReading();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [view, closeSightReading]);
 
   const loadFile = useCallback(
     (file: File) => {
@@ -206,10 +232,11 @@ export function PracticeView() {
   const handleDrop = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
       e.preventDefault();
+      if (view !== "practice") return;
       const file = e.dataTransfer.files[0];
       if (file) loadFile(file);
     },
-    [loadFile]
+    [loadFile, view]
   );
 
   const { layoutMode } = settings;
@@ -275,43 +302,97 @@ export function PracticeView() {
           </span>
         </a>
 
-        {/* Center: layout mode tabs - absolutely centered in the header */}
+        {/* Center: layout mode tabs (practice) or a back link (sight reading) */}
         <div className="header-tabs flex items-center">
-          <div
-            className="flex items-center"
-            style={{
-              padding: 3,
-              background: "var(--color-surface-2)",
-              borderRadius: 999,
-              border: "1px solid var(--color-border)",
-            }}
-          >
-            {(["piano", "falling", "sheet", "all"] as LayoutMode[]).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => setLayout(mode)}
-                title={TAB_TITLES[mode]}
-                aria-label={TAB_TITLES[mode]}
-                className="transition-all font-semibold"
-                style={{
-                  padding: "4px 12px",
-                  fontSize: 12,
-                  borderRadius: 999,
-                  border: "none",
-                  background: layoutMode === mode ? "var(--color-accent)" : "transparent",
-                  color: layoutMode === mode ? "#ffffff" : "var(--color-text-muted)",
-                  boxShadow: layoutMode === mode ? "0 0 12px rgba(147,51,234,0.35)" : "none",
-                  cursor: "pointer",
-                }}
-              >
-                {TAB_LABELS[mode]}
-              </button>
-            ))}
-          </div>
+          {view === "sight" ? (
+            <button
+              onClick={closeSightReading}
+              title="Back to practice (Esc)"
+              aria-label="Back to practice"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 5,
+                height: 30,
+                padding: "0 12px",
+                borderRadius: 999,
+                background: "var(--color-surface-2)",
+                border: "1px solid var(--color-border)",
+                color: "var(--color-text-muted)",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                fontFamily: "inherit",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <BackIcon />
+              <span className="hidden sm:inline">Practice</span>
+            </button>
+          ) : (
+            <div
+              className="flex items-center"
+              style={{
+                padding: 3,
+                background: "var(--color-surface-2)",
+                borderRadius: 999,
+                border: "1px solid var(--color-border)",
+              }}
+            >
+              {(["piano", "falling", "sheet", "all"] as LayoutMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => setLayout(mode)}
+                  title={TAB_TITLES[mode]}
+                  aria-label={TAB_TITLES[mode]}
+                  className="transition-all font-semibold"
+                  style={{
+                    padding: "4px 12px",
+                    fontSize: 12,
+                    borderRadius: 999,
+                    border: "none",
+                    background: layoutMode === mode ? "var(--color-accent)" : "transparent",
+                    color: layoutMode === mode ? "#ffffff" : "var(--color-text-muted)",
+                    boxShadow: layoutMode === mode ? "0 0 12px rgba(147,51,234,0.35)" : "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  {TAB_LABELS[mode]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Right: MIDI device chip + theme toggle + settings gear */}
+        {/* Right: sight-reading entry + MIDI device chip + theme toggle + settings gear.
+            The sight button and the gear are hidden (not unmounted) in the drill so
+            DevicePanel keeps its position in the child list and stays mounted —
+            otherwise React would remount it and drop the MIDI port/Bluetooth link. */}
         <div className="flex items-center gap-1" style={{ marginLeft: "auto" }}>
+          <button
+            onClick={openSightReading}
+            title="Sight reading practice"
+            aria-label="Sight reading practice"
+            className="flex items-center justify-center shrink-0 transition-colors"
+            style={{
+              display: view === "practice" ? "flex" : "none",
+              height: 30,
+              padding: "0 9px",
+              gap: 5,
+              borderRadius: 7,
+              background: "var(--color-accent-subtle)",
+              border: "1px solid var(--color-accent-subtle-border)",
+              color: "var(--color-accent-text)",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+              fontFamily: "inherit",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <StaffIcon />
+            <span className="hidden sm:inline">Sight</span>
+          </button>
           <DevicePanel />
           {canFullscreen && (
             <button
@@ -351,6 +432,7 @@ export function PracticeView() {
             aria-label="Open settings"
             className="flex items-center justify-center rounded transition-colors shrink-0"
             style={{
+              display: view === "practice" ? "flex" : "none",
               width: 30,
               height: 30,
               background: "var(--color-surface-2)",
@@ -373,69 +455,88 @@ export function PracticeView() {
           sheet (top, horizontal strip) / falling notes (middle) / piano (bottom).
           The dedicated "sheet" mode keeps a full vertical page (better for reading). */}
       <main className="flex flex-1 overflow-hidden min-h-0 relative">
-        <div
-          className="flex flex-col flex-1 min-h-0 overflow-hidden"
-          style={{
-            // "all": one continuous glow on the whole column (sheet + falling
-            // read transparently over it), so there's no seam and the overall
-            // tone matches the other views (whose panes carry the same glow).
-            // Anchored just above the piano (calc(100% - keyboard height)) so the
-            // glow's brightest point lands where the other views' do - otherwise
-            // it sits behind the opaque keybed and reads slightly dimmer (visible
-            // in dark mode, where the purple contrasts more).
-            background:
-              layoutMode === "all"
-                ? "radial-gradient(ellipse at 50% calc(100% - 160px), rgba(147,51,234,0.07) 0%, transparent 65%), var(--color-notes-bg)"
-                : undefined,
-          }}
-        >
-          {/* Piano-only mode: decorative backdrop above the keyboard */}
-          {layoutMode === "piano" && <PianoModeBackground key="piano-bg" />}
+        {view === "sight" ? (
+          <SightReadingView />
+        ) : (
+          <div
+            className="flex flex-col flex-1 min-h-0 overflow-hidden"
+            style={{
+              // "all": one continuous glow on the whole column (sheet + falling
+              // read transparently over it), so there's no seam and the overall
+              // tone matches the other views (whose panes carry the same glow).
+              // Anchored just above the piano (calc(100% - keyboard height)) so the
+              // glow's brightest point lands where the other views' do - otherwise
+              // it sits behind the opaque keybed and reads slightly dimmer (visible
+              // in dark mode, where the purple contrasts more).
+              background:
+                layoutMode === "all"
+                  ? "radial-gradient(ellipse at 50% calc(100% - 160px), rgba(147,51,234,0.07) 0%, transparent 65%), var(--color-notes-bg)"
+                  : undefined,
+            }}
+          >
+            {/* Piano-only mode: decorative backdrop above the keyboard */}
+            {layoutMode === "piano" && <PianoModeBackground key="piano-bg" />}
 
-          {/* Dedicated Sheet mode: full-height vertical page */}
-          {layoutMode === "sheet" && <SheetMusicView key="sheet-full" />}
+            {/* Dedicated Sheet mode: full-height vertical page */}
+            {layoutMode === "sheet" && <SheetMusicView key="sheet-full" />}
 
-          {/* All mode: sheet as a full-width horizontal band at the top */}
-          {layoutMode === "all" && (
-            <div
-              key="sheet-band"
-              className="flex flex-col min-h-0 overflow-hidden"
-              style={{ flex: "0 0 32%", minHeight: 130 }}
-            >
-              <SheetMusicView />
-            </div>
-          )}
+            {/* All mode: sheet as a full-width horizontal band at the top */}
+            {layoutMode === "all" && (
+              <div
+                key="sheet-band"
+                className="flex flex-col min-h-0 overflow-hidden"
+                style={{ flex: "0 0 32%", minHeight: 130 }}
+              >
+                <SheetMusicView />
+              </div>
+            )}
 
-          {/* Falling notes: middle (all) or full (falling). Keyed so it stays
+            {/* Falling notes: middle (all) or full (falling). Keyed so it stays
               mounted across the falling<->all toggle (no PixiJS re-init). */}
-          {(layoutMode === "falling" || layoutMode === "all") && <FallingNotesView key="falling" />}
+            {(layoutMode === "falling" || layoutMode === "all") && (
+              <FallingNotesView key="falling" />
+            )}
 
-          {/* Piano keyboard: always the bottom singleton (keyed). */}
-          <PianoKeyboardView key="kbd" />
-        </div>
+            {/* Piano keyboard: always the bottom singleton (keyed). */}
+            <PianoKeyboardView key="kbd" />
+          </div>
+        )}
       </main>
 
-      {/* ── Empty state overlay ────────────────────────────────────────────── */}
-      {!doc && !isLoadingDocument && <EmptyState onImport={loadFile} />}
+      {/* ── Empty state overlay (practice view only) ──────────────────────── */}
+      {view === "practice" && !doc && !isLoadingDocument && (
+        <EmptyState onImport={loadFile} onSightReading={openSightReading} />
+      )}
 
-      {/* ── Error toast ────────────────────────────────────────────────────── */}
-      {loadError && <ErrorToast message={loadError} onDismiss={clearLoadError} />}
+      {/* ── Error toast (practice view only) ──────────────────────────────── */}
+      {view === "practice" && loadError && (
+        <ErrorToast message={loadError} onDismiss={clearLoadError} />
+      )}
 
-      {/* ── Transport bar ──────────────────────────────────────────────────── */}
-      <TransportControls />
+      {/* ── Transport bar (practice view only) ────────────────────────────── */}
+      {view === "practice" && <TransportControls />}
 
-      {/* ── Status bar ─────────────────────────────────────────────────────── */}
-      <StatusBar />
+      {/* ── Status bar (practice view only) ───────────────────────────────── */}
+      {view === "practice" && <StatusBar />}
 
       {/* ── Settings panel (managed here, gear is in header) ───────────────── */}
-      <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsPanel
+        open={view === "practice" && settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
     </div>
   );
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
 
-function EmptyState({ onImport }: { onImport: (file: File) => void }) {
+function EmptyState({
+  onImport,
+  onSightReading,
+}: {
+  onImport: (file: File) => void;
+  onSightReading: () => void;
+}) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   return (
     <div
@@ -516,6 +617,30 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
       <span style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: -10 }}>
         or drag &amp; drop anywhere
       </span>
+
+      {/* Secondary entry: no file needed for the sight-reading drill */}
+      <button
+        onClick={onSightReading}
+        style={{
+          pointerEvents: "all",
+          marginTop: -6,
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          padding: "7px 14px",
+          borderRadius: 8,
+          background: "transparent",
+          border: "1px solid var(--color-border)",
+          color: "var(--color-accent-text)",
+          fontSize: 12,
+          fontWeight: 600,
+          cursor: "pointer",
+          fontFamily: "inherit",
+        }}
+      >
+        <StaffIcon size={14} />
+        Sight-reading practice
+      </button>
 
       <input
         ref={fileInputRef}
@@ -821,6 +946,40 @@ function ErrorToast({ message, onDismiss }: { message: string; onDismiss: () => 
 const MusicNoteIcon = () => (
   <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+  </svg>
+);
+
+/** Staff + note: entry point for the sight-reading drill. */
+const StaffIcon = ({ size = 15 }: { size?: number }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <path d="M3 6.5h18M3 10.5h18M3 14.5h18M3 18.5h18" opacity="0.55" />
+    <circle cx="15.8" cy="15" r="2.2" fill="currentColor" stroke="none" />
+    <path d="M18 15V5.4l2.4-.7" />
+  </svg>
+);
+
+const BackIcon = () => (
+  <svg
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M15 18l-6-6 6-6" />
   </svg>
 );
 
