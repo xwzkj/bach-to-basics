@@ -38,11 +38,70 @@ describe("ear training", () => {
       reference: 60,
       range: "c4c5",
       blackKeys: false,
+      adaptive: true,
     });
+    expect(normalizeEarSettings({ adaptive: false })).toMatchObject({ adaptive: false });
     expect(pickTarget(settings, 60)).toBe(62);
     expect(pickTarget({ ...settings, blackKeys: true }, 60)).toBe(61);
     vi.mocked(Math.random).mockReturnValue(0.999);
     expect(pickTarget(settings)).toBe(67);
+  });
+
+  it("weights wrong targets higher and mastered targets lower when adaptive is on", () => {
+    vi.mocked(Math.random).mockReturnValue(0.6);
+    const wrongOnce = new Map([[62, 4]]);
+    expect(
+      pickTarget(settings, undefined, {
+        adaptive: true,
+        correctByPitch: new Map(),
+        wrongByPitch: wrongOnce,
+        history: [],
+      })
+    ).toBe(62);
+    expect(
+      pickTarget(settings, undefined, {
+        adaptive: false,
+        correctByPitch: new Map(),
+        wrongByPitch: wrongOnce,
+        history: [],
+      })
+    ).toBe(65);
+
+    vi.mocked(Math.random).mockReturnValue(0.1);
+    const mastered = new Map([[60, 4]]);
+    expect(
+      pickTarget(settings, undefined, {
+        adaptive: true,
+        correctByPitch: mastered,
+        wrongByPitch: new Map(),
+        history: [],
+      })
+    ).toBe(62);
+    expect(
+      pickTarget(settings, undefined, {
+        adaptive: false,
+        correctByPitch: mastered,
+        wrongByPitch: new Map(),
+        history: [],
+      })
+    ).toBe(60);
+  });
+
+  it("reduces consecutive adjacent targets without making them impossible", () => {
+    vi.mocked(Math.random).mockReturnValue(0.35);
+    expect(pickTarget(settings, 64)).toBe(60);
+    expect(pickTarget(settings, 64)).not.toBe(62);
+  });
+
+  it("avoids repeating a recent four-note target sequence", () => {
+    vi.mocked(Math.random).mockReturnValue(0.8);
+    expect(pickTarget(settings, 65)).toBe(64);
+    expect(
+      pickTarget(settings, 65, {
+        adaptive: false,
+        history: [62, 60, 65, 64, 62, 60, 65],
+      })
+    ).toBe(62);
   });
 
   it("never picks the reference as the target, even when it is inside the range", () => {
@@ -110,6 +169,28 @@ describe("ear training", () => {
     );
     session.answer({ midi: 60, velocity: 90 });
     expect(lastPhase(notify)).toBe("correct");
+  });
+
+  it("records per-pitch right/wrong counts for the adaptive chooser and clears them on stop", async () => {
+    const { session } = setup();
+    await session.start(settings);
+    vi.advanceTimersByTime(EAR_PLAYBACK_MS);
+    session.answer({ midi: 72, velocity: 90 });
+    session.answer({ midi: 60, velocity: 90 });
+    const memory = session as unknown as {
+      correctByPitch: Map<number, number>;
+      wrongByPitch: Map<number, number>;
+      targetHistory: number[];
+    };
+    expect(memory.wrongByPitch.get(60)).toBe(1);
+    expect(memory.wrongByPitch.get(72)).toBeUndefined();
+    expect(memory.correctByPitch.get(60)).toBe(1);
+    expect(memory.targetHistory).toEqual([60]);
+
+    session.stop();
+    expect(memory.wrongByPitch.size).toBe(0);
+    expect(memory.correctByPitch.size).toBe(0);
+    expect(memory.targetHistory).toEqual([]);
   });
 
   it("replays when the reference key is pressed twice quickly, from screen or MIDI input", async () => {

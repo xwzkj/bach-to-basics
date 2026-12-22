@@ -10,14 +10,12 @@ export class RhythmClock {
     this.context = context ?? new AudioContext({ latencyHint: "interactive" });
     this.origin = this.context.currentTime + 0.18;
     void this.context.resume();
+    if (!options.click) return;
     const { end, pulse, length } = round;
     const beatsPerBar = Math.round(length / pulse);
     const clicks = Math.round(end / pulse);
     for (let i = 0; i < clicks; i++) {
-      const at = i * pulse;
-      // 预备小节无论是否开启节拍器都要有拍点；进入练习后按设置决定。
-      if (at >= length && !options.click) continue;
-      this.click(i % beatsPerBar === 0, at);
+      this.click(i % beatsPerBar === 0, i * pulse);
     }
   }
 

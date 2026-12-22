@@ -1,13 +1,25 @@
-import { barLength, generateBar, type Level, type Meter, type RhythmEvent } from "./rhythm";
+import {
+  barLength,
+  eventStrength,
+  generateBar,
+  shortestNoteValue,
+  type BeatStrength,
+  type Level,
+  type Meter,
+  type RhythmEvent,
+} from "./rhythm";
 
 export interface RhythmOptions {
   meter: Meter;
   level: Level;
   bpm: number;
+  /** 下落视觉流速倍率（相对默认速度，只影响轨道视觉，不影响音频节奏）。 */
+  speed: number;
   bars: number;
   gap: "none" | "rest" | "demo";
   melody: boolean;
   click: boolean;
+  dynamics: boolean;
 }
 
 export type Grade = "perfect" | "good" | "miss";
@@ -20,13 +32,19 @@ export interface Hold {
   midi: number;
   state: "pending" | "holding" | "done";
   grade?: Grade;
+  kind: "tap" | "hold";
+  strength: BeatStrength;
   /** 正在按住它的输入通道（琴键 / 屏幕键 / 轨道触点）。 */
   claim?: string;
+  /** 中途松手后的宽限截止时间；期间重新按住不算 miss。 */
+  graceUntil?: number;
+  /** 进入尾段后按原判定完成（Phira 的 pre_judge）；松手也不再算 miss。 */
+  preJudge?: boolean;
 }
 
 export interface Section {
-  kind: "countin" | "gap" | "attempt";
-  /** gap 与 attempt 为对应小节；countin 为 -1。 */
+  kind: "gap" | "attempt";
+  /** 当前段落对应的小节。 */
   bar: number;
   start: number;
   end: number;
@@ -45,9 +63,21 @@ export interface Round {
   end: number;
 }
 
-export const PERFECT_WINDOW = 0.07;
-export const GOOD_WINDOW = 0.14;
+// 与 Phira 判定一致：Perfect ±80ms、Good ±160ms、错过/无法判定在 220ms 后结算。
+export const PERFECT_WINDOW = 0.08;
+export const GOOD_WINDOW = 0.16;
+export const BAD_WINDOW = 0.22;
+/** Phira 的 Hold 松手宽限（UP_TOLERANCE）与尾段保护（LIMIT_BAD）。 */
+export const HOLD_RELEASE_GRACE = 0.05;
+export const HOLD_TAIL_GRACE = BAD_WINDOW;
+/** Hold 按住时持续发射打击特效的间隔（Phira HOLD_PARTICLE_INTERVAL）。 */
+export const HOLD_FX_INTERVAL = 0.15;
 const EPSILON = 1e-9;
+
+/** 只有本轮最短的音符时值使用 tap；其余时值都是需要按住尾部的 hold。 */
+function noteKind(duration: number, shortest: number): "tap" | "hold" {
+  return Number.isFinite(shortest) && duration <= shortest + EPSILON ? "tap" : "hold";
+}
 
 export interface RoundStats {
   perfect: number;
@@ -68,8 +98,8 @@ export type PressResult =
   | { kind: "ignored" };
 
 export type ReleaseResult =
-  | { kind: "early"; hold: Hold }
-  | { kind: "finished"; hold: Hold }
+  | { kind: "grace"; hold: Hold }
+  | { kind: "safe"; hold: Hold }
   | { kind: "ignored" };
 
 export function makeRound(options: RhythmOptions): Round {
@@ -78,11 +108,12 @@ export function makeRound(options: RhythmOptions): Round {
   const pulse = options.meter === "6/8" ? 1.5 * quarter : quarter;
   const bars: RhythmEvent[][] = [];
   const barStarts: number[] = [];
-  const sections: Section[] = [{ kind: "countin", bar: -1, start: 0, end: length, demo: false }];
+  // No mandatory count-in: the first bar is demonstrated, then the learner starts.
+  const sections: Section[] = [{ kind: "gap", bar: 0, start: 0, end: length, demo: true }];
   let cursor = length;
 
   for (let bar = 0; bar < options.bars; bar++) {
-    if (options.gap !== "none") {
+    if (bar > 0 && options.gap !== "none") {
       sections.push({
         kind: "gap",
         bar,
@@ -98,6 +129,8 @@ export function makeRound(options: RhythmOptions): Round {
     cursor += length;
   }
 
+  const shortestNote = shortestNoteValue(bars.flat());
+
   const holds: Hold[] = [];
   let id = 0;
   bars.forEach((events, bar) => {
@@ -110,6 +143,8 @@ export function makeRound(options: RhythmOptions): Round {
         end: barStarts[bar] + (event.start + event.duration) * quarter,
         midi: event.midi,
         state: "pending",
+        kind: noteKind(event.duration, shortestNote),
+        strength: eventStrength(options.meter, event.start),
       });
     }
   });
@@ -140,7 +175,6 @@ export function sectionAt(round: Round, time: number): Section {
 /** Which bar (and event) the staff/lane should show at this moment. */
 export function staffAt(round: Round, time: number): { bar: number; index: number } {
   const section = sectionAt(round, time);
-  if (section.kind === "countin") return { bar: 0, index: -1 };
   const events = round.bars[section.bar];
   if (section.kind === "gap" && !section.demo) return { bar: section.bar, index: -1 };
   const local = (time - section.start) / round.quarter;
@@ -157,13 +191,36 @@ export function barAt(round: Round, time: number): number {
 export function resolve(round: Round, time: number): boolean {
   let changed = false;
   for (const hold of round.holds) {
-    if (hold.state === "pending" && time > hold.start + GOOD_WINDOW) {
-      hold.state = "done";
-      hold.grade = "miss";
-      changed = true;
-    } else if (hold.state === "holding" && time >= hold.end) {
+    if (hold.state === "pending") {
+      if (time > hold.start + BAD_WINDOW) {
+        hold.state = "done";
+        hold.grade = "miss";
+        changed = true;
+      }
+      continue;
+    }
+    if (hold.state !== "holding") continue;
+    if (time >= hold.end) {
+      // Phira 的 Hold 在到达尾端时才算最终判定；此前松手只记录预判。
       hold.state = "done";
       hold.claim = undefined;
+      hold.graceUntil = undefined;
+      changed = true;
+      continue;
+    }
+    if (hold.end - time <= HOLD_TAIL_GRACE) {
+      // 尾段保护优先于松手宽限：进入该窗口后即使已松手也会在尾端完成。
+      if (!hold.preJudge) {
+        hold.preJudge = true;
+        hold.graceUntil = undefined;
+        changed = true;
+      }
+      continue;
+    }
+    if (hold.claim === undefined && hold.graceUntil !== undefined && time > hold.graceUntil) {
+      hold.state = "done";
+      hold.grade = "miss";
+      hold.graceUntil = undefined;
       changed = true;
     }
   }
@@ -181,6 +238,24 @@ export function press(
   if (round.holds.some((h) => h.state === "holding" && h.claim === channel)) {
     return { kind: "ignored" };
   }
+  // 松手宽限内重新按住：恢复同一个 hold，不重新计数、不重播音效/特效。
+  const resumable = round.holds
+    .filter(
+      (h) =>
+        h.state === "holding" &&
+        h.claim === undefined &&
+        !h.preJudge &&
+        h.graceUntil !== undefined &&
+        time <= h.graceUntil + EPSILON &&
+        (!checkPitch || midi === null || h.midi === midi)
+    )
+    .sort((a, b) => a.start - b.start)[0];
+  if (resumable) {
+    resumable.claim = channel;
+    resumable.graceUntil = undefined;
+    return { kind: "ignored" };
+  }
+
   const candidates = round.holds
     .filter((h) => h.state === "pending" && Math.abs(time - h.start) <= GOOD_WINDOW + EPSILON)
     .sort((a, b) => Math.abs(time - a.start) - Math.abs(time - b.start));
@@ -194,29 +269,58 @@ export function press(
 
   const offset = time - hold.start;
   const grade = Math.abs(offset) <= PERFECT_WINDOW + EPSILON ? "perfect" : "good";
-  hold.state = "holding";
   hold.grade = grade;
-  hold.claim = channel;
+  if (hold.kind === "tap") {
+    // Tap notes finish on the press; there is no tail to hold.
+    hold.state = "done";
+    hold.claim = undefined;
+  } else {
+    hold.state = "holding";
+    hold.claim = channel;
+    hold.graceUntil = undefined;
+    hold.preJudge = false;
+  }
   return { kind: "hit", grade, hold, offsetMs: Math.round(offset * 1000) };
 }
 
-/** 长条尾部的宽容窗口：长音给更宽的时间，但仍要求保持到接近尾端。 */
-export function tailWindow(hold: Hold): number {
-  const duration = hold.end - hold.start;
-  return Math.max(GOOD_WINDOW, Math.min(0.32, duration * 0.6));
-}
-
+/**
+ * 松开一个 claim。尾段内直接锁定为完成（等尾端结算）；否则进入 50ms 宽限，
+ * 期间可由同一或另一输入通道重新按住，超过宽限才判 miss。
+ */
 export function release(round: Round, time: number, channel: string): ReleaseResult {
   resolve(round, time);
   const hold = round.holds.find((h) => h.state === "holding" && h.claim === channel);
   if (!hold) return { kind: "ignored" };
-  hold.claim = undefined;
-  hold.state = "done";
-  if (time < hold.end - tailWindow(hold)) {
-    hold.grade = "miss";
-    return { kind: "early", hold };
+  if (hold.preJudge || hold.end - time <= HOLD_TAIL_GRACE + EPSILON) {
+    hold.preJudge = true;
+    hold.claim = undefined;
+    hold.graceUntil = undefined;
+    return { kind: "safe", hold };
   }
-  return { kind: "finished", hold };
+  hold.claim = undefined;
+  hold.graceUntil = time + HOLD_RELEASE_GRACE;
+  return { kind: "grace", hold };
+}
+
+/**
+ * Hold 按住期间的持续打击特效：Phira 在 Hold 判定状态下每个 HOLD_FX_INTERVAL
+ * 发一次（按最初的 Perfect/Good 颜色），直到尾端或 miss。调用方先 resolve。
+ */
+export function takeHoldEffectGrades(
+  round: Round,
+  time: number,
+  timers: Map<number, number>
+): Array<Exclude<Grade, "miss">> {
+  const grades: Array<Exclude<Grade, "miss">> = [];
+  for (const hold of round.holds) {
+    if (hold.state !== "holding") continue;
+    const next = timers.get(hold.id);
+    if (next === undefined || time < next) continue;
+    if (hold.grade === "perfect" || hold.grade === "good") grades.push(hold.grade);
+    const following = next + HOLD_FX_INTERVAL;
+    timers.set(hold.id, following > time ? following : time + HOLD_FX_INTERVAL);
+  }
+  return grades;
 }
 
 export function stats(round: Round): RoundStats {
@@ -226,7 +330,8 @@ export function stats(round: Round): RoundStats {
   let combo = 0;
   let maxCombo = 0;
   for (const hold of round.holds) {
-    if (hold.grade === undefined) continue;
+    // Hold 在按下时只记录初始判定；要到尾端/miss 结算（state=done）才影响连击与准确率。
+    if (hold.state !== "done" || hold.grade === undefined) continue;
     if (hold.grade === "miss") {
       miss++;
       combo = 0;
@@ -253,5 +358,5 @@ export function stats(round: Round): RoundStats {
 /** True once every hold has been judged and the final bar is over. */
 export function isComplete(round: Round, time: number): boolean {
   resolve(round, time);
-  return time >= round.end + 0.12 && round.holds.every((h) => h.grade !== undefined);
+  return time >= round.end + 0.12 && round.holds.every((h) => h.state === "done");
 }

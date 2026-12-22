@@ -4,6 +4,7 @@ import bus from "../engine/EventBus";
 import { PreviewAudio } from "../engine/PreviewAudio";
 import { syncEngine } from "../engine/SyncEngine";
 import { midiToNoteName } from "../sightreading/exercise";
+import { preventMouseContextMenu } from "../utils/contextMenu";
 import "./earTraining.css";
 import {
   EarSession,
@@ -148,6 +149,14 @@ export function EarTraining() {
                 <option value="all">包含黑键</option>
               </select>
             </label>
+            <label className="ear-check" title="答错的目标音更常出现，答对越多出现越少">
+              <input
+                type="checkbox"
+                checked={settings.adaptive}
+                onChange={(event) => change({ adaptive: event.target.checked })}
+              />
+              按对错调整出现概率
+            </label>
           </div>
 
           <div className="ear-panel">
@@ -213,7 +222,7 @@ export function EarTraining() {
             </div>
           </div>
 
-          <div className="sight-keyboard-card" onContextMenu={(event) => event.preventDefault()}>
+          <div className="sight-keyboard-card" onContextMenu={preventMouseContextMenu}>
             <div className="sight-keyboard-head">
               <span>屏幕琴键</span>
               {canReplay && (

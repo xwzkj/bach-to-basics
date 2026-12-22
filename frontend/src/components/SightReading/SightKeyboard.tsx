@@ -1,4 +1,7 @@
+import { memo, useEffect, useRef } from "react";
 import { midiToNoteName } from "../../sightreading/exercise";
+import { preventMouseContextMenu } from "../../utils/contextMenu";
+import { suppressNativeLongPress } from "../../utils/touch";
 
 export interface KeyFlash {
   midi: number;
@@ -27,7 +30,7 @@ function isBlack(midi: number): boolean {
  * around the selected range; keys outside the drill's range are dimmed and
  * inert (they can never be a correct answer).
  */
-export function SightKeyboard({
+function SightKeyboardImpl({
   low,
   high,
   flash,
@@ -35,6 +38,16 @@ export function SightKeyboard({
   onRelease,
   maxWhiteWidth = 44,
 }: SightKeyboardProps) {
+  const keysRef = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      suppressNativeLongPress(
+        keysRef.current,
+        (target) => target instanceof Element && target.closest("button") !== null
+      ),
+    []
+  );
+
   // The keyboard mirrors the drill range instead of whole octaves: a range
   // starting/ending on B or A# would otherwise surround the playable keys with
   // a row of dead keys. Black edge notes get one white neighbour so they have
@@ -169,6 +182,7 @@ export function SightKeyboard({
   return (
     <div className="sr-keys-scroll">
       <div
+        ref={keysRef}
         className="sr-keys"
         style={{
           minWidth: `${Math.max(whiteCount * 24, 260)}px`,
@@ -177,7 +191,7 @@ export function SightKeyboard({
         }}
         role="group"
         aria-label="屏幕钢琴键盘"
-        onContextMenu={(event) => event.preventDefault()}
+        onContextMenu={preventMouseContextMenu}
       >
         {whites.map((midi) => {
           const handlers = keyHandlers(midi);
@@ -203,3 +217,5 @@ export function SightKeyboard({
     </div>
   );
 }
+
+export const SightKeyboard = memo(SightKeyboardImpl);

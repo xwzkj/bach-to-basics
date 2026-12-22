@@ -11,6 +11,8 @@ export interface EarSettings {
   reference: number;
   range: string;
   blackKeys: boolean;
+  /** 根据每个目标音的答对/答错次数调整下一题出现概率。 */
+  adaptive: boolean;
 }
 const storageKey = "b2b-ear-training";
 
@@ -29,6 +31,7 @@ export function normalizeEarSettings(raw: unknown): EarSettings {
     reference: value.reference && references.includes(value.reference) ? value.reference : 60,
     range: earRanges.find(({ id }) => id === value.range)?.id ?? "c4c5",
     blackKeys: value.blackKeys === true,
+    adaptive: value.adaptive !== false,
   };
 }
 
@@ -52,7 +55,50 @@ export function earRange(settings: EarSettings) {
   return earRanges.find(({ id }) => id === settings.range) ?? earRanges[1];
 }
 
-export function pickTarget(settings: EarSettings, previous?: number) {
+/** 听音选择目标音时用到的对错统计和出题历史。 */
+export interface EarPickContext {
+  adaptive?: boolean;
+  correctByPitch?: ReadonlyMap<number, number>;
+  wrongByPitch?: ReadonlyMap<number, number>;
+  /** 已经出过的目标音，用于避免短时间内重复同一段音序。 */
+  history?: readonly number[];
+}
+
+/** 相邻音程降权但不清除，避免来回级进太机械。 */
+const ADJACENT_PENALTY = 0.3;
+/** 即将重复最近出现过的四音序列时大幅降权，打破循环感。 */
+const CYCLE_PENALTY = 0.04;
+const CYCLE_LENGTH = 4;
+const CYCLE_WINDOW = 24;
+/** 答错越多权重越高、答对越多权重越低；上下限避免极端垄断或消失。 */
+const ADAPTIVE_WEIGHT_FLOOR = 0.15;
+const ADAPTIVE_WEIGHT_CAP = 5;
+
+function adaptiveWeight(midi: number, context?: EarPickContext) {
+  const wrong = context?.wrongByPitch?.get(midi) ?? 0;
+  const correct = context?.correctByPitch?.get(midi) ?? 0;
+  return Math.min(
+    ADAPTIVE_WEIGHT_CAP,
+    Math.max(ADAPTIVE_WEIGHT_FLOOR, (1 + 2 * wrong) / (1 + correct))
+  );
+}
+
+function wouldRepeatCycle(candidate: number, history: readonly number[]) {
+  if (history.length < CYCLE_LENGTH - 1) return false;
+  const tail = history.slice(-(CYCLE_LENGTH - 1));
+  const pattern = [...tail, candidate];
+  const earliest = Math.max(0, history.length - CYCLE_WINDOW);
+  for (let start = earliest; start <= history.length - CYCLE_LENGTH; start++) {
+    if (pattern.every((midi, offset) => history[start + offset] === midi)) return true;
+  }
+  return false;
+}
+
+export function pickTarget(
+  settings: EarSettings,
+  previous?: number,
+  context?: EarPickContext
+): number {
   const { low, high } = earRange(settings);
   const pitches = references.filter(
     (midi) =>
@@ -62,7 +108,24 @@ export function pickTarget(settings: EarSettings, previous?: number) {
       midi !== settings.reference &&
       (settings.blackKeys || ![1, 3, 6, 8, 10].includes(midi % 12))
   );
-  return pitches[Math.floor(Math.random() * pitches.length)];
+  const adaptive = context?.adaptive ?? settings.adaptive;
+  const history = context?.history ?? [];
+  const weighted = pitches.map((midi) => {
+    let weight = adaptive ? adaptiveWeight(midi, context) : 1;
+    // 相邻音程（半音或全音）更常出现会让题目显得机械，压低但不清除。
+    if (previous !== undefined && Math.abs(midi - previous) <= 2) {
+      weight *= ADJACENT_PENALTY;
+    }
+    if (wouldRepeatCycle(midi, history)) weight *= CYCLE_PENALTY;
+    return { midi, weight };
+  });
+  const total = weighted.reduce((sum, item) => sum + item.weight, 0);
+  let roll = Math.random() * total;
+  for (const item of weighted) {
+    roll -= item.weight;
+    if (roll < 0) return item.midi;
+  }
+  return weighted[weighted.length - 1].midi;
 }
 
 export interface EarState {
@@ -88,6 +151,9 @@ export class EarSession {
   private settings = normalizeEarSettings(null);
   private token = 0;
   private lastReferenceInput = 0;
+  private correctByPitch = new Map<number, number>();
+  private wrongByPitch = new Map<number, number>();
+  private targetHistory: number[] = [];
 
   constructor(
     private audio: EarAudio,
@@ -105,6 +171,9 @@ export class EarSession {
     this.audio.cancelAll();
     this.target = undefined;
     this.lastReferenceInput = 0;
+    this.correctByPitch.clear();
+    this.wrongByPitch.clear();
+    this.targetHistory = [];
     this.state = initialEarState;
     if (notify) this.notify(this.state);
   }
@@ -125,7 +194,14 @@ export class EarSession {
   }
 
   private next() {
-    this.target = pickTarget(this.settings, this.target);
+    this.target = pickTarget(this.settings, this.target, {
+      adaptive: this.settings.adaptive,
+      correctByPitch: this.correctByPitch,
+      wrongByPitch: this.wrongByPitch,
+      history: this.targetHistory,
+    });
+    this.targetHistory.push(this.target);
+    if (this.targetHistory.length > 32) this.targetHistory = this.targetHistory.slice(-32);
     this.playPair(false);
   }
 
@@ -177,6 +253,7 @@ export class EarSession {
     const token = ++this.token;
     clearTimeout(this.timer);
     if (midi === this.target) {
+      this.correctByPitch.set(this.target, (this.correctByPitch.get(this.target) ?? 0) + 1);
       this.update({
         phase: "correct",
         played: midi,
@@ -186,6 +263,7 @@ export class EarSession {
         if (token === this.token) this.next();
       }, EAR_NEXT_MS);
     } else {
+      this.wrongByPitch.set(this.target, (this.wrongByPitch.get(this.target) ?? 0) + 1);
       this.update({
         phase: "wrong",
         played: midi,

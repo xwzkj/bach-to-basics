@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SightKeyboard } from "../components/SightReading/SightKeyboard";
 import { RhythmStaff } from "../components/SightReading/RhythmStaff";
 import bus from "../engine/EventBus";
 import { PreviewAudio } from "../engine/PreviewAudio";
 import { syncEngine } from "../engine/SyncEngine";
 import { RhythmClock } from "../sightreading/RhythmClock";
+import { RhythmHitSound } from "../sightreading/RhythmHitSound";
 import {
+  HIT_FX_DURATION,
   drawIdleLane,
   drawRhythmLane,
   type LaneEffect,
-  type LaneTone,
 } from "../sightreading/rhythmRender";
 import {
+  HOLD_FX_INTERVAL,
   makeRound,
   press,
   release,
@@ -19,16 +21,17 @@ import {
   sectionAt,
   staffAt,
   stats,
+  takeHoldEffectGrades,
   type RhythmOptions,
   type Round,
   type RoundStats,
 } from "../sightreading/round";
-import type { Level, Meter, RhythmEvent } from "../sightreading/rhythm";
+import { eventStrength, type BeatStrength, type Level, type Meter } from "../sightreading/rhythm";
+import { preventMouseContextMenu } from "../utils/contextMenu";
+import { suppressNativeLongPress } from "../utils/touch";
 import "./drills.css";
 
 type Phase = "ready" | "loading" | "running" | "complete";
-
-const NO_EVENTS: RhythmEvent[] = [];
 
 const METERS: Meter[] = ["2/4", "3/4", "4/4", "6/8"];
 const LEVELS: { value: Level; label: string }[] = [
@@ -37,26 +40,44 @@ const LEVELS: { value: Level; label: string }[] = [
   { value: "hard", label: "进阶" },
 ];
 const BPMS = [40, 50, 60, 70, 80, 90, 100, 110, 120, 140];
-const BARS = [1, 4, 8, 16];
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+const BARS = [1, 4, 8, 16, 32, 64];
 const GAPS: { value: RhythmOptions["gap"]; label: string }[] = [
   { value: "none", label: "连续" },
   { value: "rest", label: "空小节" },
-  { value: "demo", label: "空小节 + 示范" },
+  { value: "demo", label: "示范" },
 ];
 const DEFAULT_OPTIONS: RhythmOptions = {
   meter: "4/4",
   level: "normal",
   bpm: 80,
+  speed: 1,
   bars: 4,
   gap: "demo",
   melody: false,
   click: true,
+  dynamics: true,
 };
-const OPTIONS_KEY = "b2b-rhythm-options-v2";
+const OPTIONS_KEY = "b2b-rhythm-options-v3";
+/** 自动钢琴提前多少秒排程，避免主循环偶尔晚一帧导致整小节伴奏滞后。 */
+const AUTO_AUDIO_LEAD = 0.25;
+/** v2 的流速以旧版 1.5× 为默认；改用新参考值后按 /1.5 折算，默认正好回到 1×。 */
+const LEGACY_OPTIONS_KEY = "b2b-rhythm-options-v2";
+const SPEED_REBASE = 1.5;
+
+function nearestSpeed(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_OPTIONS.speed;
+  return SPEEDS.reduce(
+    (best, speed) => (Math.abs(speed - value) < Math.abs(best - value) ? speed : best),
+    SPEEDS[0]
+  );
+}
 
 function loadOptions(): RhythmOptions {
   try {
-    const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "null") as Partial<RhythmOptions>;
+    const current = localStorage.getItem(OPTIONS_KEY);
+    const legacy = current === null ? localStorage.getItem(LEGACY_OPTIONS_KEY) : null;
+    const saved = JSON.parse(current ?? legacy ?? "null") as Partial<RhythmOptions>;
     if (
       saved &&
       METERS.includes(saved.meter as Meter) &&
@@ -67,7 +88,18 @@ function loadOptions(): RhythmOptions {
       typeof saved.melody === "boolean" &&
       typeof saved.click === "boolean"
     ) {
-      return { ...DEFAULT_OPTIONS, ...saved } as RhythmOptions;
+      const savedSpeed =
+        typeof saved.speed === "number"
+          ? legacy !== null
+            ? saved.speed / SPEED_REBASE
+            : saved.speed
+          : DEFAULT_OPTIONS.speed;
+      return {
+        ...DEFAULT_OPTIONS,
+        ...saved,
+        speed: nearestSpeed(savedSpeed),
+        dynamics: typeof saved.dynamics === "boolean" ? saved.dynamics : DEFAULT_OPTIONS.dynamics,
+      } as RhythmOptions;
     }
   } catch {
     /* localStorage 不可用时使用默认设置。 */
@@ -79,32 +111,43 @@ function levelLabel(level: Level) {
   return LEVELS.find((item) => item.value === level)?.label ?? level;
 }
 
+function saveOptions(options: RhythmOptions) {
+  try {
+    localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
+  } catch {
+    /* 存储不可用时只保留当前设置。 */
+  }
+}
+
 interface Hud {
   stats: RoundStats;
-  sectionKind: "countin" | "gap" | "attempt";
+  sectionKind: "gap" | "attempt";
   label: string;
   bar: number;
   beat: number;
   staff: { bar: number; index: number };
 }
 
-interface Judgement {
-  id: number;
-  tone: LaneTone;
-  label: string;
-  detail?: string;
-}
-
 interface LiveRound {
   round: Round;
   clock: RhythmClock;
   audio: PreviewAudio;
+  hitSound: RhythmHitSound;
   effects: LaneEffect[];
-  demoStarted: Set<number>;
-  missSeen: number;
+  /** 已经排入自动钢琴的段落下标，避免重复播放。 */
+  audioStarted: Set<number>;
+  /** hold id -> 下一次持续打击特效的发射时间（Phira 每 0.15s 发射一次）。 */
+  holdFx: Map<number, number>;
+  /** HUD/谱面标记的下一次刷新时间；不需要每帧都分配对象和走 React。 */
+  hudAt: number;
   hudKey: string;
   frame: number;
   cancelled: boolean;
+}
+
+function velocityFor(strength: BeatStrength, dynamics: boolean): number {
+  if (!dynamics) return 80;
+  return strength === "strong" ? 100 : strength === "medium" ? 86 : 70;
 }
 
 function readHud(round: Round, time: number, current = stats(round)): Hud {
@@ -114,14 +157,7 @@ function readHud(round: Round, time: number, current = stats(round)): Hud {
     time < section.start
       ? 1
       : Math.min(beatsPerBar, Math.max(1, Math.floor((time - section.start) / round.pulse) + 1));
-  const label =
-    section.kind === "countin"
-      ? "预备拍"
-      : section.kind === "gap"
-        ? section.demo
-          ? "示范"
-          : "空小节"
-        : "演奏";
+  const label = section.kind === "gap" ? (section.demo ? "示范" : "空小节") : "演奏";
   return {
     stats: current,
     sectionKind: section.kind,
@@ -155,7 +191,6 @@ export function RhythmTraining() {
   const [options, setOptions] = useState(loadOptions);
   const [phase, setPhase] = useState<Phase>("ready");
   const [hud, setHud] = useState<Hud | null>(null);
-  const [judgement, setJudgement] = useState<Judgement | null>(null);
   const [results, setResults] = useState<RoundStats | null>(null);
   const [error, setError] = useState("");
   const [activeRound, setActiveRound] = useState<Round | null>(null);
@@ -166,7 +201,7 @@ export function RhythmTraining() {
   const startTokenRef = useRef(0);
   const heldKeysRef = useRef(new Set<number>());
   const laneCanvasRef = useRef<HTMLCanvasElement>(null);
-  const judgementSeqRef = useRef(0);
+  const laneRef = useRef<HTMLDivElement>(null);
 
   const releaseHeld = useCallback(() => {
     for (const midi of heldKeysRef.current) syncEngine.onMidiInputOff(midi);
@@ -185,6 +220,7 @@ export function RhythmTraining() {
       live.cancelled = true;
       if (live.frame) cancelAnimationFrame(live.frame);
       live.audio.cancelAll();
+      live.hitSound.cancelAll();
       live.clock.stop();
       liveRef.current = null;
     }
@@ -198,7 +234,6 @@ export function RhythmTraining() {
     setResults(null);
     setHud(null);
     setActiveRound(null);
-    setJudgement(null);
     setError("");
   }, [resetRuntime]);
 
@@ -217,10 +252,6 @@ export function RhythmTraining() {
     }
   }, []);
 
-  const announce = useCallback((tone: LaneTone, label: string, detail?: string) => {
-    setJudgement({ id: ++judgementSeqRef.current, tone, label, detail });
-  }, []);
-
   const handleDown = useCallback(
     (channel: string, midi: number | null) => {
       const live = liveRef.current;
@@ -231,26 +262,18 @@ export function RhythmTraining() {
       const result = press(round, time, channel, midi, round.options.melody);
       const current = stats(round);
       publishLive(live, time, current);
-      if (current.miss > live.missSeen) live.missSeen = current.miss;
 
       if (result.kind === "hit") {
         live.effects.push({ time, tone: result.grade });
-        if (channel.startsWith("lane:")) {
-          const sustainMs = Math.max(320, (result.hold.end - result.hold.start) * 920);
-          live.audio.play(round.options.melody ? result.hold.midi : 60, sustainMs, 0, 78);
+        // 钢琴由自动伴奏播放；用户命中时只放资源包的打击音效（tap / hold 相同）。
+        live.hitSound.play();
+        if (result.hold.kind === "hold") {
+          // hold：按下时先放一次，之后在训练循环里每 0.15s 继续放，直到尾端。
+          live.holdFx.set(result.hold.id, time + HOLD_FX_INTERVAL);
         }
-        announce(
-          result.grade,
-          result.grade === "perfect" ? "完美" : "良好",
-          result.grade === "good" ? (result.offsetMs < 0 ? "偏早" : "偏晚") : undefined
-        );
-      } else if (result.kind === "wrongPitch") {
-        announce("warn", "音高不对", "按对琴键");
-      } else if (result.kind === "empty") {
-        announce("empty", "空拍");
       }
     },
-    [announce, publishLive]
+    [publishLive]
   );
 
   const handleUp = useCallback(
@@ -262,13 +285,9 @@ export function RhythmTraining() {
       if (result.kind === "ignored") return;
       const current = stats(live.round);
       publishLive(live, time, current);
-      if (current.miss > live.missSeen) live.missSeen = current.miss;
-      if (result.kind === "early") {
-        live.effects.push({ time, tone: "miss" });
-        announce("miss", "失误", "松手过早");
-      }
+      // 松手进入宽限/尾段保护时先不改判定；真正的 miss 由下一帧 resolve 统一结算。
     },
-    [announce, publishLive]
+    [publishLive]
   );
 
   // 硬件 MIDI、屏幕琴键和键盘空格统一走同一套通道输入。
@@ -306,6 +325,12 @@ export function RhythmTraining() {
     };
   }, [handleDown, handleUp, stopSession]);
 
+  // 演奏期间阻止浏览器把长按识别成原生长按菜单/触觉反馈（保持手指按住音符）。
+  useEffect(() => {
+    if (phase !== "running") return;
+    return suppressNativeLongPress(laneRef.current);
+  }, [phase]);
+
   // 空闲时也画一条轨道，避免页面看起来空着。
   useEffect(() => {
     const draw = () => {
@@ -324,7 +349,6 @@ export function RhythmTraining() {
     setResults(null);
     setHud(null);
     setActiveRound(null);
-    setJudgement(null);
     setError("");
     let context: AudioContext;
     try {
@@ -336,11 +360,13 @@ export function RhythmTraining() {
       setPhase("ready");
       return;
     }
+    const hitSound = new RhythmHitSound();
     try {
       await audio.prepare();
+      await hitSound.prepare(context);
     } catch {
       if (token === startTokenRef.current) {
-        setError("钢琴音色加载失败，请检查网络或音量设置后重试。");
+        setError("音频资源加载失败，请检查网络或音量设置后重试。");
         setPhase("ready");
       }
       if (pendingContextRef.current === context) pendingContextRef.current = null;
@@ -360,9 +386,11 @@ export function RhythmTraining() {
       round,
       clock,
       audio,
+      hitSound,
       effects: [],
-      demoStarted: new Set<number>(),
-      missSeen: 0,
+      audioStarted: new Set<number>(),
+      holdFx: new Map<number, number>(),
+      hudAt: 0,
       hudKey: "",
       frame: 0,
       cancelled: false,
@@ -379,52 +407,60 @@ export function RhythmTraining() {
       live.cancelled = true;
       if (live.frame) cancelAnimationFrame(live.frame);
       live.audio.cancelAll();
+      live.hitSound.cancelAll();
       live.clock.stop();
       liveRef.current = null;
       const finalStats = stats(round);
       setActiveRound(null);
       setResults(finalStats);
       setPhase("complete");
-      setJudgement(null);
     };
 
     const loop = () => {
       if (live.cancelled) return;
       const now = clock.now;
-      resolve(round, now);
+      const resolved = resolve(round, now);
 
-      for (const section of round.sections) {
-        if (section.kind !== "gap" || !section.demo) continue;
-        if (live.demoStarted.has(section.bar)) continue;
-        if (now < section.start - 0.02) continue;
-        live.demoStarted.add(section.bar);
-        if (now > section.end + 0.25) continue;
+      // Phira 的 Hold 判定状态会持续发射打击特效（每 0.15s 一次，直到尾端/miss）。
+      for (const tone of takeHoldEffectGrades(round, now, live.holdFx)) {
+        live.effects.push({ time: now, tone });
+      }
+
+      // 钢琴改成自动伴奏：示范小节和演奏小节都自动播放，空小节保持安静。
+      for (const [index, section] of round.sections.entries()) {
+        if (section.kind === "gap" && !section.demo) continue;
+        if (live.audioStarted.has(index)) continue;
+        if (now < section.start - AUTO_AUDIO_LEAD) continue;
+        live.audioStarted.add(index);
+        if (now > section.end + AUTO_AUDIO_LEAD) continue;
         for (const event of round.bars[section.bar]) {
           if (event.midi === null) continue;
-          const delay = (section.start + event.start * round.quarter - now) * 1000;
+          const at = section.start + event.start * round.quarter;
+          const delay = (at - now) * 1000;
           if (delay < -100) continue;
+          const strength = round.options.dynamics
+            ? eventStrength(round.options.meter, event.start)
+            : "weak";
           live.audio.play(
             round.options.melody ? event.midi : 60,
             event.duration * round.quarter * 920,
             Math.max(0, delay),
-            72
+            velocityFor(strength, round.options.dynamics)
           );
         }
       }
 
-      const current = stats(round);
-      publishLive(live, now, current);
-      if (current.miss > live.missSeen) {
-        live.missSeen = current.miss;
-        live.effects.push({ time: now, tone: "miss" });
-        announce("miss", "失误");
+      // 状态真的变化时立即刷新；否则最多 20Hz 刷新 HUD / 当前音符标记，省掉逐帧分配。
+      if (resolved || now >= live.hudAt) {
+        live.hudAt = now + 0.05;
+        publishLive(live, now, stats(round));
       }
-      live.effects = live.effects.filter((effect) => now - effect.time < 0.45);
+      live.effects = live.effects.filter((effect) => now - effect.time < HIT_FX_DURATION);
 
       const canvas = laneCanvasRef.current;
       if (canvas) drawRhythmLane(canvas, round, now, round.options.melody, live.effects);
 
-      if (now >= round.end + 0.12 && round.holds.every((hold) => hold.grade !== undefined)) {
+      if (now >= round.end + 0.12 && round.holds.every((hold) => hold.state === "done")) {
         finish();
         return;
       }
@@ -439,22 +475,34 @@ export function RhythmTraining() {
     if (phase === "running" || phase === "loading") return;
     const next: RhythmOptions = { ...options, [key]: value };
     setOptions(next);
-    try {
-      localStorage.setItem(OPTIONS_KEY, JSON.stringify(next));
-    } catch {
-      /* 存储不可用时只保留当前设置。 */
-    }
+    saveOptions(next);
     setResults(null);
     setHud(null);
     setError("");
     setPhase("ready");
   }
 
+  /** 流速只影响轨道视觉，可在训练中即时调整并持久化。 */
+  function changeSpeed(value: number) {
+    if (!SPEEDS.includes(value) || options.speed === value) return;
+    const next: RhythmOptions = { ...options, speed: value };
+    setOptions(next);
+    saveOptions(next);
+    const live = liveRef.current;
+    if (live && !live.cancelled) live.round.options.speed = value;
+  }
+
   const running = phase === "running";
   const accuracySource = results?.accuracy ?? hud?.stats.accuracy ?? null;
   const accuracy = accuracySource === null ? "—" : `${accuracySource.toFixed(2)}%`;
 
-  const playKeySound = (midi: number) => {
+  const pressKey = useCallback((midi: number) => {
+    if (heldKeysRef.current.has(midi)) return;
+    heldKeysRef.current.add(midi);
+    syncEngine.onMidiInput(midi, 82);
+    // 训练中钢琴由自动伴奏播放，屏幕琴键只负责命中与打击音效；
+    // 未开始时仍保留试听音，方便选调或确认音高。
+    if (liveRef.current) return;
     const engine = syncEngine.audio;
     if (engine.loaded) engine.previewNote(midi, 0.65, 82);
     else
@@ -462,19 +510,12 @@ export function RhythmTraining() {
         .load()
         .then(() => engine.previewNote(midi, 0.65, 82))
         .catch(() => {});
-  };
+  }, []);
 
-  const pressKey = (midi: number) => {
-    if (heldKeysRef.current.has(midi)) return;
-    heldKeysRef.current.add(midi);
-    syncEngine.onMidiInput(midi, 82);
-    playKeySound(midi);
-  };
-
-  const releaseKey = (midi: number) => {
+  const releaseKey = useCallback((midi: number) => {
     if (!heldKeysRef.current.delete(midi)) return;
     syncEngine.onMidiInputOff(midi);
-  };
+  }, []);
 
   const laneDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!liveRef.current) return;
@@ -490,16 +531,24 @@ export function RhythmTraining() {
     }
   };
 
-  const boardEvents = activeRound && hud ? activeRound.bars[hud.staff.bar] : NO_EVENTS;
+  const boardBars = activeRound?.bars ?? null;
+  const boardCurrentBar = hud?.staff.bar;
+  const boardCurrentIndex = hud?.staff.index;
+  const boardCurrent = useMemo(
+    () =>
+      activeRound && boardCurrentBar !== undefined && boardCurrentIndex !== undefined
+        ? { bar: boardCurrentBar, index: boardCurrentIndex }
+        : null,
+    [activeRound, boardCurrentBar, boardCurrentIndex]
+  );
   const boardMeter = activeRound?.options.meter ?? options.meter;
   const boardPitched = activeRound?.options.melody ?? options.melody;
+  const boardDynamics = activeRound?.options.dynamics ?? options.dynamics;
   const phaseText = !hud
     ? ""
-    : hud.sectionKind === "countin"
-      ? `预备拍 · 第 ${hud.beat} 拍`
-      : hud.sectionKind === "gap"
-        ? `${hud.label} · 第 ${hud.bar + 1} 小节`
-        : `第 ${hud.bar + 1} / ${options.bars} 小节 · ${hud.label}`;
+    : hud.sectionKind === "gap"
+      ? `${hud.label} · 第 ${hud.bar + 1} 小节`
+      : `第 ${hud.bar + 1} / ${options.bars} 小节 · ${hud.label}`;
 
   return (
     <div className={`sight-root rhythm-root${running ? " is-running" : ""}`}>
@@ -548,6 +597,20 @@ export function RhythmTraining() {
                   {BPMS.map((bpm) => (
                     <option key={bpm} value={bpm}>
                       {bpm}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="sight-field">
+                <span>流速</span>
+                <select
+                  className="sight-select"
+                  value={options.speed}
+                  onChange={(e) => updateOption("speed", Number(e.target.value))}
+                >
+                  {SPEEDS.map((speed) => (
+                    <option key={speed} value={speed}>
+                      {speed}×
                     </option>
                   ))}
                 </select>
@@ -608,6 +671,14 @@ export function RhythmTraining() {
               <label className="rhythm-check">
                 <input
                   type="checkbox"
+                  checked={options.dynamics}
+                  onChange={(e) => updateOption("dynamics", e.target.checked)}
+                />
+                强弱变化
+              </label>
+              <label className="rhythm-check">
+                <input
+                  type="checkbox"
                   checked={options.click}
                   onChange={(e) => updateOption("click", e.target.checked)}
                 />
@@ -630,11 +701,23 @@ export function RhythmTraining() {
                   <span className="rhythm-hud-param">
                     {options.meter} · ♩ = {options.bpm} · {levelLabel(options.level)}
                   </span>
+                  <label className="rhythm-speed-control">
+                    流速
+                    <select
+                      className="rhythm-speed-select"
+                      value={options.speed}
+                      aria-label="流速"
+                      onChange={(event) => changeSpeed(Number(event.target.value))}
+                    >
+                      {SPEEDS.map((speed) => (
+                        <option key={speed} value={speed}>
+                          {speed}×
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
                 <div className="rhythm-hud-stats">
-                  <span className="rhythm-hud-stat">
-                    连击 <b>{hud?.stats.combo ?? 0}</b>
-                  </span>
                   <span className="rhythm-hud-stat">
                     准确率 <b>{accuracy}</b>
                   </span>
@@ -647,11 +730,18 @@ export function RhythmTraining() {
 
             <div className="rhythm-board">
               <div className="rhythm-staff-card">
-                <RhythmStaff meter={boardMeter} events={boardEvents} pitched={boardPitched} />
+                <RhythmStaff
+                  meter={boardMeter}
+                  bars={boardBars}
+                  current={boardCurrent}
+                  pitched={boardPitched}
+                  dynamics={boardDynamics}
+                />
               </div>
 
               <div className="rhythm-board-lane">
                 <div
+                  ref={laneRef}
                   className={`rhythm-lane ${running ? "is-running" : ""}`}
                   role="button"
                   tabIndex={0}
@@ -660,20 +750,16 @@ export function RhythmTraining() {
                   onPointerUp={laneUp}
                   onPointerCancel={laneUp}
                   onLostPointerCapture={(event) => handleUp(`lane:${event.pointerId}`)}
-                  onContextMenu={(event) => event.preventDefault()}
+                  onContextMenu={preventMouseContextMenu}
                 >
                   <canvas ref={laneCanvasRef} className="rhythm-lane-canvas" />
-                  {phase === "loading" && <div className="rhythm-lane-status">加载中…</div>}
-                  {judgement && (
-                    <div
-                      key={judgement.id}
-                      className={`rhythm-judgement is-${judgement.tone}`}
-                      aria-live="polite"
-                    >
-                      <strong>{judgement.label}</strong>
-                      {judgement.detail && <span>{judgement.detail}</span>}
+                  {running && (
+                    <div className="rhythm-combo" aria-hidden="true">
+                      <b>{hud?.stats.combo ?? 0}</b>
+                      <span>COMBO</span>
                     </div>
                   )}
+                  {phase === "loading" && <div className="rhythm-lane-status">加载中…</div>}
                   {phase === "complete" && results && (
                     <div
                       className="rhythm-result"
@@ -727,7 +813,7 @@ export function RhythmTraining() {
 
               <div
                 className="sight-keyboard-card rhythm-board-keys"
-                onContextMenu={(event) => event.preventDefault()}
+                onContextMenu={preventMouseContextMenu}
               >
                 <SightKeyboard
                   low={60}
