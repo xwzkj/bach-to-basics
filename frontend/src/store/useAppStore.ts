@@ -199,7 +199,11 @@ function getInitialTheme(): "dark" | "light" {
   if (storedSettings) {
     try {
       const parsed = JSON.parse(storedSettings) as { theme?: unknown };
-      if (parsed && typeof parsed === "object" && (parsed.theme === "dark" || parsed.theme === "light")) {
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        (parsed.theme === "dark" || parsed.theme === "light")
+      ) {
         return parsed.theme;
       }
     } catch {
@@ -211,7 +215,10 @@ function getInitialTheme(): "dark" | "light" {
   if (stored === "dark" || stored === "light") return stored;
 
   try {
-    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-color-scheme: dark)").matches
+    ) {
       return "dark";
     }
   } catch {
@@ -314,7 +321,9 @@ function isOneOf<T extends readonly string[]>(value: unknown, values: T): value 
 }
 
 function finiteNumber(value: unknown, fallback: number, min: number, max: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(min, Math.min(max, value))
+    : fallback;
 }
 
 function cloneSettings(settings: AppSettings): AppSettings {
@@ -347,14 +356,18 @@ function hydrateSettings(): AppSettings {
     if (value === undefined) continue;
     switch (key) {
       case "activeHands":
-        if (Array.isArray(value)) hydrated.activeHands = new Set(value.filter((v): v is (typeof HANDS)[number] => isOneOf(v, HANDS)));
+        if (Array.isArray(value))
+          hydrated.activeHands = new Set(
+            value.filter((v): v is (typeof HANDS)[number] => isOneOf(v, HANDS))
+          );
         break;
       case "customColors":
         if (value && typeof value === "object") {
           const c = value as Record<string, unknown>;
           hydrated.customColors = {
             leftHand: typeof c.leftHand === "string" ? c.leftHand : hydrated.customColors.leftHand,
-            rightHand: typeof c.rightHand === "string" ? c.rightHand : hydrated.customColors.rightHand,
+            rightHand:
+              typeof c.rightHand === "string" ? c.rightHand : hydrated.customColors.rightHand,
             unknown: typeof c.unknown === "string" ? c.unknown : hydrated.customColors.unknown,
           };
         }
@@ -444,7 +457,9 @@ function hydrateSettings(): AppSettings {
         hydrated.noteCornerRadius = finiteNumber(value, hydrated.noteCornerRadius, 0, 12);
         break;
       case "transposeSemitones":
-        hydrated.transposeSemitones = Math.round(finiteNumber(value, hydrated.transposeSemitones, -12, 12));
+        hydrated.transposeSemitones = Math.round(
+          finiteNumber(value, hydrated.transposeSemitones, -12, 12)
+        );
         break;
       case "renderOffset":
         hydrated.renderOffset = finiteNumber(value, hydrated.renderOffset, -200, 200);
@@ -560,7 +575,7 @@ export const useAppStore = create<AppState>((set, get) => {
         const id = crypto.randomUUID();
         // M4 - strip path separators, control chars; cap length
         const rawTitle = file.name.replace(/\.midi?$/i, "");
-        const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
+        const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "未命名";
 
         // Slice a copy BEFORE transferring - postMessage() detaches (empties) the original
         const bufferForXml = rawBuffer.slice(0);
@@ -573,7 +588,7 @@ export const useAppStore = create<AppState>((set, get) => {
         // Request MusicXML from backend (non-blocking), using the copy
         fetchMusicXml(bufferForXml, doc, id, get().settings.autoAnalyzeKey).catch(console.warn);
       } catch (err) {
-        set({ loadError: String(err) });
+        set({ loadError: errorMessage(err) });
       } finally {
         set({ isLoadingDocument: false });
       }
@@ -585,7 +600,7 @@ export const useAppStore = create<AppState>((set, get) => {
         const id = crypto.randomUUID();
         // M4 - strip path separators, control chars; cap length
         const rawTitle = file.name.replace(/\.(xml|mxl)$/i, "");
-        const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
+        const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "未命名";
         const xmlBytes = await file.arrayBuffer();
 
         // For .mxl (ZIP-compressed MusicXML) decompress in the browser so we
@@ -635,7 +650,7 @@ export const useAppStore = create<AppState>((set, get) => {
           : file.name;
         fetchMidiFromXml(xmlBytesForBackend, filenameForBackend, doc, id).catch(console.warn);
       } catch (err) {
-        set({ loadError: String(err) });
+        set({ loadError: errorMessage(err) });
       } finally {
         set({ isLoadingDocument: false });
       }
@@ -645,11 +660,11 @@ export const useAppStore = create<AppState>((set, get) => {
       const id = crypto.randomUUID();
       // M4 - strip path separators and control chars; cap length
       const rawTitle = file.name.replace(/\.pdf$/i, "");
-      const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
+      const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "未命名";
 
       set({
         isLoadingDocument: true,
-        loadingMessage: "Reading sheet music\u2026",
+        loadingMessage: "正在读取乐谱…",
         loadError: null,
       });
 
@@ -663,7 +678,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
+          throw new Error(body.detail ?? `服务器错误 ${res.status}`);
         }
 
         const { musicxml, midi_b64 } = (await res.json()) as {
@@ -706,7 +721,7 @@ export const useAppStore = create<AppState>((set, get) => {
         }));
         await syncEngine.loadDocument(finalDoc);
       } catch (err) {
-        set({ loadError: String(err) });
+        set({ loadError: errorMessage(err) });
       } finally {
         set({ isLoadingDocument: false, loadingMessage: null });
       }
@@ -715,11 +730,11 @@ export const useAppStore = create<AppState>((set, get) => {
     loadAudioFile: async (file: File) => {
       const id = crypto.randomUUID();
       const rawTitle = file.name.replace(/\.(mp3|wav|m4a|ogg|flac|aac)$/i, "");
-      const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
+      const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "未命名";
 
       set({
         isLoadingDocument: true,
-        loadingMessage: "Transcribing audio…",
+        loadingMessage: "正在转写音频…",
         loadError: null,
       });
 
@@ -733,7 +748,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
+          throw new Error(body.detail ?? `服务器错误 ${res.status}`);
         }
 
         // Endpoint returns a raw MIDI file (audio/midi) - parse it through the
@@ -747,9 +762,11 @@ export const useAppStore = create<AppState>((set, get) => {
 
         // Kick off MusicXML transcription so the sheet-music view eventually
         // populates, mirroring loadMidiFile's pattern. Fire-and-forget.
-        fetchMusicXml(bufferForDoc.slice(0), doc, id, get().settings.autoAnalyzeKey).catch(console.warn);
+        fetchMusicXml(bufferForDoc.slice(0), doc, id, get().settings.autoAnalyzeKey).catch(
+          console.warn
+        );
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = errorMessage(err);
         set({ loadError: msg });
       } finally {
         set({ isLoadingDocument: false, loadingMessage: null });
@@ -769,7 +786,7 @@ export const useAppStore = create<AppState>((set, get) => {
         });
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
+          throw new Error(body.detail ?? `服务器错误 ${res.status}`);
         }
         const { musicxml: annotatedXml } = (await res.json()) as { musicxml: string };
 
@@ -796,7 +813,7 @@ export const useAppStore = create<AppState>((set, get) => {
           syncEngine.updateDocumentNotes(updatedNotes);
         }
       } catch (err) {
-        set({ loadError: String(err) });
+        set({ loadError: errorMessage(err) });
       } finally {
         set({ isGeneratingFingering: false });
       }
@@ -839,7 +856,7 @@ export const useAppStore = create<AppState>((set, get) => {
         });
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
+          throw new Error(body.detail ?? `服务器错误 ${res.status}`);
         }
         const blob = await res.blob();
         triggerDownload(blob, `${safeFilename(doc.title)}.pdf`);
@@ -847,7 +864,7 @@ export const useAppStore = create<AppState>((set, get) => {
         // Use the backend's detail verbatim - it's already worded for the user.
         // Don't prefix with "PDF export failed:" because the toast's warning icon
         // already conveys the failure state and the backend message is descriptive.
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = errorMessage(err);
         set({ loadError: msg });
       } finally {
         set({ isExportingPdf: false });
@@ -929,13 +946,13 @@ export const useAppStore = create<AppState>((set, get) => {
         });
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
+          throw new Error(body.detail ?? `服务器错误 ${res.status}`);
         }
 
         const blob = await res.blob();
         triggerDownload(blob, `${safeFilename(doc.title)}.mp3`);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = errorMessage(err);
         set({ loadError: msg });
       } finally {
         set({ isExportingMp3: false });
@@ -1010,8 +1027,10 @@ export const useAppStore = create<AppState>((set, get) => {
     updateSettings: (patch) => {
       set((s) => ({ settings: { ...s.settings, ...patch } }));
       // Sync practice settings to the engine immediately
-      if ("waitMode" in patch && patch.waitMode !== undefined) syncEngine.setWaitMode(patch.waitMode);
-      if ("waitStrict" in patch && patch.waitStrict !== undefined) syncEngine.setWaitStrict(patch.waitStrict);
+      if ("waitMode" in patch && patch.waitMode !== undefined)
+        syncEngine.setWaitMode(patch.waitMode);
+      if ("waitStrict" in patch && patch.waitStrict !== undefined)
+        syncEngine.setWaitStrict(patch.waitStrict);
       if ("tempoMultiplier" in patch && patch.tempoMultiplier !== undefined)
         syncEngine.setTempoMultiplier(patch.tempoMultiplier);
       if ("transposeSemitones" in patch && patch.transposeSemitones !== undefined)
@@ -1063,6 +1082,11 @@ export const useAppStore = create<AppState>((set, get) => {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+/** Extract an error message for display, without the browser's "Error:" prefix. */
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 function parseMidiInWorker(buffer: ArrayBuffer, id: string, title: string): Promise<MusicDocument> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("../workers/midi.worker.ts", import.meta.url), {
@@ -1072,7 +1096,7 @@ function parseMidiInWorker(buffer: ArrayBuffer, id: string, title: string): Prom
     // M3 - kill the worker if it hangs (e.g. malformed MIDI, infinite loop)
     const timeout = setTimeout(() => {
       worker.terminate();
-      reject(new Error("MIDI parsing timed out"));
+      reject(new Error("MIDI 解析超时"));
     }, 30_000);
 
     worker.onmessage = (e) => {
@@ -1095,7 +1119,7 @@ function parseMidiInWorker(buffer: ArrayBuffer, id: string, title: string): Prom
 /** Make a string safe for use as a filename: strip path separators, control chars,
  *  and characters disallowed on Windows. Browsers further sanitize on download. */
 function safeFilename(name: string): string {
-  return name.replace(/[\x00-\x1f\x7f/\\:*?"<>|]/g, "_").slice(0, 200) || "untitled";
+  return name.replace(/[\x00-\x1f\x7f/\\:*?"<>|]/g, "_").slice(0, 200) || "未命名";
 }
 
 /** Encode a Uint8Array / ArrayBuffer as a standard base64 string.
@@ -1286,7 +1310,7 @@ async function fetchMusicXml(
   buffer: ArrayBuffer,
   doc: MusicDocument,
   _id: string,
-  analyzeKey: boolean,
+  analyzeKey: boolean
 ): Promise<void> {
   const blob = new Blob([buffer], { type: "audio/midi" });
   const form = new FormData();

@@ -2,7 +2,14 @@
 // Uses @tonejs/midi for parsing (synchronous, no nested worker issues).
 
 import { Midi } from "@tonejs/midi";
-import type { NoteEvent, TempoEvent, TimeSignatureEvent, MusicDocument, KeySignature, SustainRange } from "@bach-to-basics/shared";
+import type {
+  NoteEvent,
+  TempoEvent,
+  TimeSignatureEvent,
+  MusicDocument,
+  KeySignature,
+  SustainRange,
+} from "@bach-to-basics/shared";
 import { midiToPitch } from "@bach-to-basics/shared";
 
 self.onmessage = (e: MessageEvent<{ buffer: ArrayBuffer; id: string; title: string }>) => {
@@ -40,7 +47,7 @@ self.onmessage = (e: MessageEvent<{ buffer: ArrayBuffer; id: string; title: stri
       const rawKey = String(first.key ?? "C");
       const safeKey = rawKey.replace(/[^A-Ga-g#b]/g, "").slice(0, 3) || "C";
       keySignature = {
-        key:   safeKey,
+        key: safeKey,
         scale: first.scale === "minor" ? "minor" : "major",
       };
     }
@@ -65,7 +72,7 @@ self.onmessage = (e: MessageEvent<{ buffer: ArrayBuffer; id: string; title: stri
           pitch: midiToPitch(note.midi),
           startTick: note.ticks,
           durationTick: note.durationTicks,
-          startSeconds: note.time,         // @tonejs/midi computes this
+          startSeconds: note.time, // @tonejs/midi computes this
           endSeconds: note.time + note.duration,
           hand,
           finger: null,
@@ -77,9 +84,7 @@ self.onmessage = (e: MessageEvent<{ buffer: ArrayBuffer; id: string; title: stri
 
     notes.sort((a, b) => a.startSeconds - b.startSeconds);
 
-    const totalDuration = notes.length > 0
-      ? Math.max(...notes.map((n) => n.endSeconds))
-      : 0;
+    const totalDuration = notes.length > 0 ? Math.max(...notes.map((n) => n.endSeconds)) : 0;
 
     // ── Sustain pedal (CC64) to sustain ranges ───────────────────────────────
     // @tonejs/midi normalises CC values to 0-1; ≥0.5 means pedal is depressed.
@@ -128,6 +133,7 @@ self.onmessage = (e: MessageEvent<{ buffer: ArrayBuffer; id: string; title: stri
 
     self.postMessage({ ok: true, doc });
   } catch (err) {
-    self.postMessage({ ok: false, error: String(err) });
+    const detail = err instanceof Error ? err.message : String(err);
+    self.postMessage({ ok: false, error: `MIDI 解析失败：${detail}` });
   }
 };

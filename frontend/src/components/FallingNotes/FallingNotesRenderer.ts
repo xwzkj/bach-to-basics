@@ -916,7 +916,7 @@ export class FallingNotesRenderer {
         const pedClear = pedY - prevRelY > LABEL_H;
         if (pedClear && ti < pool.length && botY >= -4 && botY <= height + 14) {
           const t = pool[ti++];
-          t.text = "Ped";
+          t.text = "踏板";
           t.y = pedY;
           t.visible = true;
         }

@@ -95,8 +95,13 @@ export interface PlaybackState {
 }
 
 // ─── Utility: key signature to display label ─────────────────────────────────
+const KEY_SIGNATURE_SCALE_LABELS: Record<KeySignature["scale"], string> = {
+  major: "大调",
+  minor: "小调",
+};
+
 export function keySignatureToLabel(ks: KeySignature): string {
-  return `${ks.key} ${ks.scale}`;
+  return `${ks.key} ${KEY_SIGNATURE_SCALE_LABELS[ks.scale]}`;
 }
 
 // ─── Utility: MIDI ticks to seconds using a tempo map ────────────────────────

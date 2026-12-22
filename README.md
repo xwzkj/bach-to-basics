@@ -14,7 +14,7 @@
   <a href="https://ko-fi.com/gigliof"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/support-ko--fi-FF5E5B?logo=ko-fi&logoColor=white"></a>
 </p>
 
-A browser-based piano practice tool. Drop in a **MIDI file**, a **MusicXML score**, or even a **PDF of sheet music**. Bach to Basics turns it into synced views of falling notes, an interactive 88-key piano, and rendered sheet music, then layers on practice tools (A/B loop, speed trainer, wait mode, metronome, transpose) to help you learn the piece.
+A browser-based piano practice tool with a Simplified Chinese UI. Drop in a **MIDI file**, a **MusicXML score**, or even a **PDF of sheet music**. Bach to Basics turns it into synced views of falling notes, an interactive 88-key piano, and rendered sheet music, then layers on practice tools (A/B loop, speed trainer, wait mode, metronome, transpose) to help you learn the piece.
 
 [![Bach to Basics demo](docs/demo.gif)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/demo.gif)
 
@@ -58,6 +58,14 @@ Drag-and-drop anywhere on the window, or use the import button.
 - **Per-hand volume**: solo or mute either hand independently
 - **Render-offset**: shift audio scheduling ±200 ms to compensate for audio interface latency
 - **Fingering hints**: 1-5 finger digits on the piano keys, optionally also on the falling-note bars. Auto-generates via the Parncutt algorithm ([pianoplayer](https://github.com/marcomusy/pianoplayer)) for files without fingerings, and preserves editorial fingerings already present in publisher MusicXML / `.mxl` files (Henle, Bärenreiter, etc.). "Regenerate" treats existing fingerings as anchors and only fills in gaps - ideal for editorial scores where only hard passages are annotated.
+
+### 独立练习
+
+无需导入曲目，点击顶栏「练习」进入读谱、听音、节奏三个练习页；全部使用简体中文界面，支持屏幕琴键和 MIDI 设备。
+
+- **读谱练习**：按顺序弹出高亮的音符，可选谱号、音域和升降号；完成一轮后自动开始下一轮。
+- **听音练习**：每轮先放基准音，再放目标音，目标音从符合条件且不等于基准音的音中等概率随机抽取（不连续重复上一题）；整题播完一遍后才接受作答，答错不自动重播，可继续作答或手动重听；作答时忽略基准音按键，可以先弹基准音再弹目标音；快速连按两次基准音键（屏幕键盘或 MIDI）可重听，不用把手移去点「重听」。示范音与主页共用同一套钢琴采样和当前音色，按键音也保留延音。
+- **节奏练习**：可选 2/4、3/4、4/4、6/8，速度、难度和小节数；节奏型库包含切分、附点、前八后十六、前十六后八等常见组合，短音符使用符杠，谱面与下落音符均包含休止符。第一小节前和小节之间都可选空小节或示范；未开始时谱面显示占位谱。单轨长条落到判定线，按下并按住到尾端；尾判留有余量。可切换「节奏（单线谱，不区分音高）」和「旋律（五线谱）」，旋律模式的琴键/MIDI 输入校验音高。判定使用「完美 / 良好 / 失误」，连击与准确率在轨道外的 HUD 中显示，并带结算；判定线、音符和特效采用 Phigros 风格。谱面由与主页相同的 AlphaTab 渲染，符杠、附点、休止和单线/五线谱均为原生排版。运行布局是纵向舞台：谱面在上、轨道居中、屏幕琴键在下，状态条在舞台上沿，桌面、平板和手机均同时显示三块内容；移动端长按不会弹出系统菜单。
 
 ### Audio & MIDI
 

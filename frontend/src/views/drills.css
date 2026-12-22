@@ -1,0 +1,647 @@
+/* Drill suite header: back button and the three modes live on one row. */
+.drill-header-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.drill-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.drill-back-button:hover {
+  color: var(--color-text);
+  background: var(--color-surface-3);
+}
+
+.drill-header-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--color-border);
+  flex-shrink: 0;
+}
+
+.drill-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 1px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  flex-shrink: 0;
+}
+.drill-switch button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.drill-switch button:hover {
+  color: var(--color-text);
+}
+.drill-switch button[aria-selected="true"] {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+@media (max-width: 1023px) {
+  .drill-header-nav {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 639px) {
+  .drill-back-label,
+  .drill-header-divider {
+    display: none;
+  }
+  .drill-back-button {
+    width: 30px;
+    padding: 0 !important;
+    justify-content: center;
+  }
+  .drill-switch button {
+    padding: 0 7px !important;
+  }
+}
+
+/* ── 节奏练习：AlphaTab 谱面 + Phigros 风格轨道 ─────────────────────────── */
+.rhythm-root {
+  --rhythm-stage-line: rgba(157, 177, 255, 0.18);
+  --rhythm-stage-text: #aeb8dc;
+  --rhythm-stage-bright: #f1f5ff;
+  --rhythm-stage-accent: #7765ff;
+}
+.rhythm-inner {
+  max-width: 1080px;
+  gap: 12px;
+}
+.rhythm-inner fieldset {
+  margin: 0;
+  min-width: 0;
+}
+.rhythm-primary-btn {
+  height: 34px;
+  padding: 0 17px;
+  border-color: transparent;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgba(147, 51, 234, 0.28);
+}
+.rhythm-primary-btn:hover {
+  background: var(--color-accent-hover);
+}
+.rhythm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 8px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.rhythm-check input {
+  accent-color: var(--color-accent);
+}
+.rhythm-error {
+  padding: 9px 12px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+  font-size: 12px;
+}
+[data-theme="dark"] .rhythm-error {
+  color: #fca5a5;
+}
+
+/* 舞台是一个整体，乐谱、轨道、琴键都装在里面。 */
+.rhythm-stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--rhythm-stage-line);
+  border-radius: 28px;
+  background:
+    radial-gradient(62% 50% at 50% 108%, rgba(61, 217, 255, 0.15), transparent 62%),
+    radial-gradient(52% 42% at 50% -8%, rgba(126, 90, 255, 0.23), transparent 70%),
+    linear-gradient(180deg, #1c2147 0%, #0e132e 52%, #070b1b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 24px 60px rgba(29, 34, 88, 0.25);
+  color: var(--rhythm-stage-text);
+  overflow: hidden;
+}
+.rhythm-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 49.85%, rgba(159, 184, 255, 0.07) 50%, transparent 50.15%),
+    radial-gradient(ellipse at 20% 15%, rgba(255, 255, 255, 0.06) 0 1px, transparent 2px) 0 0 / 64px
+      64px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 70%);
+}
+
+.rhythm-hud {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 18px;
+  min-height: 42px;
+  padding: 6px 14px;
+  border: 1px solid rgba(158, 180, 255, 0.16);
+  border-radius: 14px;
+  background: rgba(4, 7, 21, 0.38);
+  color: var(--rhythm-stage-text);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.rhythm-hud-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+}
+.rhythm-hud-phase {
+  color: var(--rhythm-stage-bright);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rhythm-hud-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  white-space: nowrap;
+}
+.rhythm-hud-param {
+  white-space: nowrap;
+}
+.rhythm-hud-stat b {
+  color: var(--rhythm-stage-bright);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rhythm-hud-stop {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--rhythm-stage-accent);
+  color: #fff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rhythm-hud-stop:hover {
+  background: #8c7dff;
+}
+
+/* 舞台里自上而下：谱面 → 轨道 → 琴键。 */
+.rhythm-board {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
+}
+.rhythm-staff-card {
+  flex: 0 0 auto;
+  width: min(100%, 860px);
+  margin-inline: auto;
+  padding: 4px 12px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  background: #fffdf6;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 12px 30px rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+}
+.rhythm-score-host {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 78px;
+  overflow: hidden;
+}
+.rhythm-score-canvas {
+  width: 100%;
+  min-height: 74px;
+}
+.rhythm-score-canvas .at-surface {
+  width: 100% !important;
+  background: transparent !important;
+}
+.rhythm-score-canvas svg {
+  display: block;
+}
+.rhythm-score-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9b2c2c;
+  font-size: 12px;
+}
+.rhythm-staff-card .rhythm-score-host svg {
+  max-width: 100%;
+}
+.rhythm-board-lane {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+.rhythm-lane {
+  position: relative;
+  width: clamp(220px, 42vw, 340px);
+  height: clamp(260px, 38dvh, 420px);
+  overflow: hidden;
+  border: 1px solid rgba(148, 166, 255, 0.2);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 86%, rgba(103, 232, 249, 0.18), transparent 42%),
+    linear-gradient(180deg, #20254d 0%, #10122a 55%, #080b1c 100%);
+  box-shadow:
+    inset 0 0 34px rgba(0, 0, 0, 0.42),
+    0 10px 28px rgba(0, 0, 0, 0.26);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+.rhythm-lane:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.rhythm-lane-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rhythm-lane-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+  font-size: 12px;
+  pointer-events: none;
+}
+.rhythm-board-keys {
+  flex: 0 0 auto;
+  width: min(100%, 720px);
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.rhythm-board-keys .sr-keys {
+  height: clamp(102px, 15dvh, 142px);
+  border-radius: 10px;
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    0 12px 26px rgba(0, 0, 0, 0.3);
+}
+
+.rhythm-judgement {
+  position: absolute;
+  z-index: 3;
+  bottom: 16%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transform: translateX(-50%);
+  color: #67e8f9;
+  pointer-events: none;
+  white-space: nowrap;
+  font-weight: 800;
+  animation: rhythm-judge 0.62s ease-out both;
+}
+.rhythm-judgement strong {
+  font-size: clamp(17px, 3.3vw, 23px);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 14px currentColor;
+}
+.rhythm-judgement span {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.86;
+}
+.rhythm-judgement.is-perfect {
+  color: #67e8f9;
+}
+.rhythm-judgement.is-good {
+  color: #fbbf24;
+}
+.rhythm-judgement.is-miss,
+.rhythm-judgement.is-warn {
+  color: #fb7185;
+}
+.rhythm-judgement.is-empty {
+  color: #cbd5e1;
+  opacity: 0.86;
+}
+
+.rhythm-result {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 14px;
+  background: rgba(8, 10, 26, 0.86);
+  color: #f1f5f9;
+  text-align: center;
+  backdrop-filter: blur(5px);
+}
+.rhythm-result-kicker {
+  color: #a5b4fc;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.rhythm-result-acc {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rhythm-result-acc strong {
+  color: #67e8f9;
+  font-size: clamp(28px, 6vw, 38px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px rgba(103, 232, 249, 0.45);
+}
+.rhythm-result-acc span {
+  color: #a5b4fc;
+  font-size: 10px;
+}
+.rhythm-result-counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  width: 100%;
+}
+.rhythm-result-counts span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 3px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #a8b2c7;
+  font-size: 10px;
+}
+.rhythm-result-counts b {
+  color: #e2e8f0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.rhythm-result-counts .is-perfect {
+  color: #67e8f9;
+}
+.rhythm-result-counts .is-good {
+  color: #fbbf24;
+}
+.rhythm-result-counts .is-miss {
+  color: #fb7185;
+}
+.rhythm-result-combo {
+  color: #a5b4fc;
+  font-size: 11px;
+}
+.rhythm-result-combo b {
+  color: #e2e8f0;
+  font-size: 14px;
+}
+.rhythm-result-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+.rhythm-btn {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rhythm-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.rhythm-btn.is-primary {
+  border-color: transparent;
+  background: #0891b2;
+  color: #fff;
+}
+
+@keyframes rhythm-judge {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.8);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  68% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(1.04);
+  }
+}
+
+/* 训练中铺满剩余视口，三块内容始终同时可见。 */
+.rhythm-root.is-running .sight-scroll {
+  display: flex;
+  overflow: hidden;
+}
+.rhythm-root.is-running .sight-inner {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 1080px;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  gap: 0;
+}
+.rhythm-root.is-running .rhythm-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: none;
+  padding: 14px;
+}
+.rhythm-root.is-running .rhythm-board {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.rhythm-root.is-running .rhythm-board-lane {
+  min-height: 0;
+  width: 100%;
+}
+.rhythm-root.is-running .rhythm-lane {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
+@media (max-height: 620px) {
+  .rhythm-root.is-running .sight-scroll {
+    display: block;
+    overflow-y: auto;
+  }
+  .rhythm-root.is-running .sight-inner {
+    height: auto;
+  }
+  .rhythm-root.is-running .rhythm-board {
+    grid-template-rows: auto auto auto;
+  }
+  .rhythm-root.is-running .rhythm-lane {
+    height: clamp(240px, 48dvh, 360px);
+  }
+}
+
+@media (max-width: 640px) {
+  .rhythm-inner {
+    padding-bottom: 20px;
+  }
+  .rhythm-primary-btn {
+    height: 32px;
+    padding: 0 13px;
+  }
+  .rhythm-stage {
+    padding: 10px;
+    border-radius: 22px;
+    gap: 9px;
+  }
+  .rhythm-hud {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main stop"
+      "stats stats";
+    gap: 3px 10px;
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+  .rhythm-hud-main {
+    grid-area: main;
+    gap: 1px 8px;
+  }
+  .rhythm-hud-stats {
+    grid-area: stats;
+    gap: 12px;
+  }
+  .rhythm-hud-stop {
+    grid-area: stop;
+  }
+  .rhythm-hud-phase {
+    font-size: 11px;
+  }
+  .rhythm-staff-card {
+    padding: 4px 7px 5px;
+    border-radius: 14px;
+  }
+  .rhythm-score-host {
+    min-height: 70px;
+  }
+  .rhythm-lane {
+    width: clamp(210px, 62vw, 270px);
+  }
+  .rhythm-board-keys .sr-keys {
+    height: 102px;
+  }
+  .rhythm-root.is-running .rhythm-stage {
+    padding: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rhythm-judgement {
+    animation: none;
+  }
+}
+
+.sr-keys,
+.sr-keys button,
+.sight-keyboard-card,
+.rhythm-lane {
+  -webkit-touch-callout: none;
+}
+
+.rhythm-root .rhythm-hud .rhythm-hud-stop {
+  border-color: transparent;
+  background: var(--rhythm-stage-accent);
+  color: #fff;
+}
+.rhythm-root .rhythm-hud .rhythm-hud-stop:hover {
+  background: #8c7dff;
+}

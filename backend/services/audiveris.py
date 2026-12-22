@@ -101,7 +101,7 @@ def _run_audiveris(file_bytes: bytes, suffix: str) -> str:
             "Audiveris not found. Checked: %s, %s, PATH",
             _LEGACY_JAR, _MACOS_APP_BIN,
         )
-        raise RuntimeError("OMR engine is not available on this server")
+        raise RuntimeError("服务器上的 OMR 引擎不可用")
 
     with tempfile.TemporaryDirectory() as tmpdir:
         input_path = Path(tmpdir) / f"input{suffix}"
@@ -122,13 +122,13 @@ def _run_audiveris(file_bytes: bytes, suffix: str) -> str:
 
         if result.returncode != 0:
             # H3 - don't leak internal tool output in API response
-            raise RuntimeError("Audiveris OMR processing failed")
+            raise RuntimeError("Audiveris OMR 处理失败")
 
         xml_files = list(output_dir.rglob("*.mxl")) + list(output_dir.rglob("*.xml"))
         if not xml_files:
             raise RuntimeError(
-                "Audiveris produced no MusicXML output. "
-                "The PDF may be a text document or a poor-quality scan."
+                "Audiveris 未生成 MusicXML 输出。"
+                "该 PDF 可能是文本文档或扫描质量较差。"
             )
 
         result_path = xml_files[0]
@@ -162,7 +162,7 @@ def _run_audiveris(file_bytes: bytes, suffix: str) -> str:
                     ),
                 )
                 if root_file is None:
-                    raise RuntimeError("Audiveris .mxl archive contains no XML entry")
+                    raise RuntimeError("Audiveris 生成的 .mxl 压缩包中不包含 XML 条目")
 
                 # Stream-read with size enforcement (T1-2)
                 with zf.open(root_file) as entry:

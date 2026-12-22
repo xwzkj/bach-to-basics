@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import bus from "../engine/EventBus";
 import { syncEngine } from "../engine/SyncEngine";
-import { useAppStore } from "../store/useAppStore";
 import { SightReadingStaff } from "../components/SightReading/SightReadingStaff";
 import { SightKeyboard, type KeyFlash } from "../components/SightReading/SightKeyboard";
 import {
@@ -25,18 +24,18 @@ import {
 } from "../sightreading/exercise";
 
 const ACCIDENTAL_LABELS: Record<AccidentalMode, string> = {
-  none: "None",
-  sharps: "Sharps ♯",
-  flats: "Flats ♭",
-  mixed: "Mixed ♯♭",
+  none: "无",
+  sharps: "升号 ♯",
+  flats: "降号 ♭",
+  mixed: "混合 ♯♭",
 };
 
 const CLEF_CHOICES: { value: ClefChoice; label: string }[] = [
   ...CLEF_IDS.map((id) => ({
     value: id as ClefChoice,
-    label: CLEFS[id].label.replace(" clef", ""),
+    label: CLEFS[id].label.replace("谱号", ""),
   })),
-  { value: "random", label: "Random" },
+  { value: "random", label: "随机" },
 ];
 
 type Feedback =
@@ -66,11 +65,11 @@ export function SightReadingView() {
   const [elapsedMs, setElapsedMs] = useState(0);
 
   const startedAtRef = useRef<number | null>(null);
+  const autoNextRef = useRef<number | null>(null);
   const lastInputRef = useRef<{ midi: number; at: number } | null>(null);
   const errorTimerRef = useRef<number | null>(null);
   const keyTimerRef = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const midiEnabled = useAppStore((state) => state.midiEnabled);
 
   const flashKey = useCallback((next: KeyFlash, ms: number) => {
     setKeyFlash(next);
@@ -103,6 +102,12 @@ export function SightReadingView() {
 
   useEffect(() => clearFlashTimers, [clearFlashTimers]);
 
+  useEffect(() => {
+    return () => {
+      if (autoNextRef.current !== null) window.clearTimeout(autoNextRef.current);
+    };
+  }, []);
+
   const newExercise = useCallback(
     (next: SightReadingSettings) => {
       setExercise(generateExercise(next));
@@ -115,6 +120,10 @@ export function SightReadingView() {
       setElapsedMs(0);
       setStartedAt(null);
       startedAtRef.current = null;
+      if (autoNextRef.current !== null) {
+        window.clearTimeout(autoNextRef.current);
+        autoNextRef.current = null;
+      }
       lastInputRef.current = null;
       clearFlashTimers();
       scrollRef.current?.scrollTo({ top: 0 });
@@ -158,6 +167,10 @@ export function SightReadingView() {
           setIndex(nextIndex);
           setFinished(true);
           setFeedback({ kind: "done" });
+          autoNextRef.current = window.setTimeout(() => {
+            autoNextRef.current = null;
+            newExercise(settings);
+          }, 900);
         } else {
           setIndex(nextIndex);
           setFeedback({ kind: "correct", note: noteName(target) });
@@ -172,7 +185,7 @@ export function SightReadingView() {
         });
       }
     },
-    [exercise.notes, finished, flashError, flashKey, index, settings.accidentals]
+    [exercise.notes, finished, flashError, flashKey, index, newExercise, settings]
   );
 
   // MIDI *and* on-screen keys both surface through the engine's event bus.
@@ -212,12 +225,11 @@ export function SightReadingView() {
 
   const feedbackText = (() => {
     if (feedback.kind === "correct") return `✓ ${feedback.note}`;
-    if (feedback.kind === "wrong")
-      return `✗ You played ${feedback.played} — try the highlighted note again.`;
+    if (feedback.kind === "wrong") return `✗ 你弹了 ${feedback.played}，请再弹一次高亮的音符。`;
     if (feedback.kind === "done") {
-      return `✓ Complete — ${exercise.notes.length} notes in ${formatElapsed(elapsedMs)}`;
+      return `✓ 完成 — 共 ${exercise.notes.length} 个音符，用时 ${formatElapsed(elapsedMs)}`;
     }
-    return "Play the highlighted note to begin.";
+    return "";
   })();
 
   return (
@@ -226,11 +238,7 @@ export function SightReadingView() {
         <div className="sight-inner">
           <div className="sight-title-row">
             <div className="sight-heading">
-              <div className="sight-title">Sight Reading</div>
-              <div className="sight-subtitle">
-                Read the staff and play the notes in order. Connect a MIDI keyboard, or tap the
-                on-screen keys.
-              </div>
+              <div className="sight-title">读谱练习</div>
             </div>
             <button className="sight-new-btn" onClick={() => newExercise(settings)}>
               <svg
@@ -247,13 +255,13 @@ export function SightReadingView() {
                 <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                 <path d="M21 3v6h-6" />
               </svg>
-              New exercise
+              新练习
             </button>
           </div>
 
           <div className="sight-toolbar">
             <label className="sight-field">
-              <span>Notes</span>
+              <span>音符数</span>
               <select
                 className="sight-select"
                 value={settings.noteCount}
@@ -268,7 +276,7 @@ export function SightReadingView() {
             </label>
 
             <label className="sight-field">
-              <span>Clef</span>
+              <span>谱号</span>
               <select
                 className="sight-select"
                 value={settings.clef}
@@ -283,7 +291,7 @@ export function SightReadingView() {
             </label>
 
             <label className="sight-field">
-              <span>Range</span>
+              <span>音域</span>
               <select
                 className="sight-select"
                 value={settings.range}
@@ -298,7 +306,7 @@ export function SightReadingView() {
             </label>
 
             <label className="sight-field">
-              <span>Accidentals</span>
+              <span>升降号</span>
               <select
                 className="sight-select"
                 value={settings.accidentals}
@@ -313,11 +321,6 @@ export function SightReadingView() {
                 ))}
               </select>
             </label>
-
-            <div className="sight-toolbar-spacer" />
-            <div className="sight-toolbar-hint">
-              {settings.clef === "random" ? "Clef re-rolled each exercise" : "Clef is fixed"}
-            </div>
           </div>
 
           <div className="sight-paper">
@@ -325,7 +328,7 @@ export function SightReadingView() {
               <span>{CLEFS[exercise.clef].label}</span>
               <span className="sight-paper-dot">·</span>
               <span>{rangeLabel(exercise.low, exercise.high)}</span>
-              {settings.clef === "random" && <span className="sight-paper-badge">random</span>}
+              {settings.clef === "random" && <span className="sight-paper-badge">随机</span>}
               <span className="sight-paper-count">
                 {solved} / {exercise.notes.length}
               </span>
@@ -349,28 +352,23 @@ export function SightReadingView() {
             </div>
             <div className="sight-stats">
               <span>
-                Progress{" "}
+                进度{" "}
                 <b>
                   {solved}/{exercise.notes.length}
                 </b>
               </span>
               <span>
-                Accuracy <b>{accuracy === null ? "—" : `${accuracy}%`}</b>
+                正确率 <b>{accuracy === null ? "—" : `${accuracy}%`}</b>
               </span>
               <span>
-                Time <b>{formatElapsed(elapsedMs)}</b>
+                用时 <b>{formatElapsed(elapsedMs)}</b>
               </span>
             </div>
           </div>
 
           <div className="sight-keyboard-card">
             <div className="sight-keyboard-head">
-              <span>On-screen keyboard</span>
-              <span>
-                {midiEnabled
-                  ? "MIDI connected — play your piano"
-                  : "No MIDI device — tap the keys, or connect one in the header"}
-              </span>
+              <span>屏幕琴键</span>
             </div>
             <SightKeyboard
               low={exercise.low}

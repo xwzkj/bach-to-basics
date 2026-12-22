@@ -180,7 +180,7 @@ export function SightReadingStaff({
         height={layout.height}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         role="img"
-        aria-label={`${info.label}, ${notes.length} notes. ${finished ? "Exercise complete." : `Note ${currentIndex + 1} is highlighted.`}`}
+        aria-label={`${info.label}，共 ${notes.length} 个音符。${finished ? "练习已完成。" : `第 ${currentIndex + 1} 个音符已高亮。`}`}
         style={{ display: "block", flexShrink: 0 }}
       >
         {/* Staff lines */}

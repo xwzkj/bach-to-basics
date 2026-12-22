@@ -12,6 +12,8 @@ interface SightKeyboardProps {
   flash: KeyFlash | null;
   onPress: (midi: number) => void;
   onRelease: (midi: number) => void;
+  /** 白键的最大宽度；节奏页给它更多横向空间。 */
+  maxWhiteWidth?: number;
 }
 
 const BLACK_KEY_CLASSES = new Set([1, 3, 6, 8, 10]);
@@ -25,7 +27,14 @@ function isBlack(midi: number): boolean {
  * around the selected range; keys outside the drill's range are dimmed and
  * inert (they can never be a correct answer).
  */
-export function SightKeyboard({ low, high, flash, onPress, onRelease }: SightKeyboardProps) {
+export function SightKeyboard({
+  low,
+  high,
+  flash,
+  onPress,
+  onRelease,
+  maxWhiteWidth = 44,
+}: SightKeyboardProps) {
   // The keyboard mirrors the drill range instead of whole octaves: a range
   // starting/ending on B or A# would otherwise surround the playable keys with
   // a row of dead keys. Black edge notes get one white neighbour so they have
@@ -163,11 +172,12 @@ export function SightKeyboard({ low, high, flash, onPress, onRelease }: SightKey
         className="sr-keys"
         style={{
           minWidth: `${Math.max(whiteCount * 24, 260)}px`,
-          maxWidth: `${whiteCount * 44}px`,
+          maxWidth: `${whiteCount * maxWhiteWidth}px`,
           margin: "0 auto",
         }}
         role="group"
-        aria-label="On-screen piano keyboard"
+        aria-label="屏幕钢琴键盘"
+        onContextMenu={(event) => event.preventDefault()}
       >
         {whites.map((midi) => {
           const handlers = keyHandlers(midi);

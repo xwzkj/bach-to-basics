@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,8 +7,8 @@
          'unsafe-inline' for script-src is needed for the error overlay below;
          tighten by moving it to a separate .js file if desired. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://gleitz.github.io https://danigb.github.io https://smpldsnds.github.io https://goldst.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'self'" />
-    <title>Bach to Basics</title>
-    <meta name="description" content="Browser-based piano practice tool. Import MIDI, MusicXML, or PDF sheet music and learn pieces with falling notes, interactive piano, A/B loop, speed trainer, and wait mode." />
+    <title>Bach to Basics - 钢琴练习</title>
+    <meta name="description" content="基于浏览器的钢琴练习工具。导入 MIDI、MusicXML 或 PDF 乐谱，借助下落音符、交互式钢琴、A/B 循环、速度训练和等待模式学习曲目。" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="/favicon-light.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -81,16 +81,16 @@
         var el = document.getElementById('error-overlay');
         el.style.display = 'block';
         el.textContent = isDev
-          ? 'JS ERROR:\n' + msg + '\n\nFile: ' + src + ':' + line + '\n\n' + (err && err.stack ? err.stack : '')
-          : 'Something went wrong. Please reload the page.';
+          ? 'JS 错误：\n' + msg + '\n\n文件：' + src + ':' + line + '\n\n' + (err && err.stack ? err.stack : '')
+          : '出了点问题，请刷新页面重试。';
       };
       window.addEventListener('unhandledrejection', function(e) {
         var el = document.getElementById('error-overlay');
         el.style.display = 'block';
         if (isDev) {
-          el.textContent = (el.textContent || '') + '\n\nUNHANDLED PROMISE:\n' + (e.reason && e.reason.stack ? e.reason.stack : String(e.reason));
+          el.textContent = (el.textContent || '') + '\n\n未处理的 Promise：\n' + (e.reason && e.reason.stack ? e.reason.stack : String(e.reason));
         } else if (!el.textContent) {
-          el.textContent = 'Something went wrong. Please reload the page.';
+          el.textContent = '出了点问题，请刷新页面重试。';
         }
       });
     </script>

@@ -17,7 +17,7 @@ export type ClefChoice = ClefId | "random";
 
 export interface ClefInfo {
   id: ClefId;
-  /** Human-readable name, e.g. "Treble clef". */
+  /** Human-readable name, e.g. "高音谱号". */
   label: string;
   /** Bravura SMuFL codepoint. */
   glyph: string;
@@ -44,7 +44,7 @@ const F_CLEF = "\uE062";
 export const CLEFS: Record<ClefId, ClefInfo> = {
   treble: {
     id: "treble",
-    label: "Treble clef",
+    label: "高音谱号",
     glyph: G_CLEF,
     bottomLine: 30,
     topLine: 38,
@@ -55,7 +55,7 @@ export const CLEFS: Record<ClefId, ClefInfo> = {
   },
   bass: {
     id: "bass",
-    label: "Bass clef",
+    label: "低音谱号",
     glyph: F_CLEF,
     bottomLine: 18,
     topLine: 26,
@@ -94,12 +94,12 @@ export interface RangeOption extends PitchRange {
  * comfortable range so a beginner sees a couple of ledger lines at most.
  */
 export const RANGE_OPTIONS: RangeOption[] = [
-  { id: "auto", label: "Auto (fit clef)", low: 0, high: 0 },
+  { id: "auto", label: "自动（适配谱号）", low: 0, high: 0 },
   { id: "c2c4", label: "C2 – C4", low: 36, high: 60 },
   { id: "c3c5", label: "C3 – C5", low: 48, high: 72 },
   { id: "c4c6", label: "C4 – C6", low: 60, high: 84 },
   { id: "c5c7", label: "C5 – C7", low: 72, high: 96 },
-  { id: "c2c6", label: "C2 – C6 (wide)", low: 36, high: 84 },
+  { id: "c2c6", label: "C2 – C6（宽音域）", low: 36, high: 84 },
 ];
 
 /** Auto ranges: comfortable reading windows around each clef's staff. */

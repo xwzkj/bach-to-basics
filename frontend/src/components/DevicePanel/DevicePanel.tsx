@@ -59,6 +59,7 @@ export function DevicePanel() {
   }, [midiDeviceName]);
   // 端口名可能是空字符串，按名字查会失败；选中状态一律按端口 id 记
   const selectedIdRef = useRef<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // 挂接一个输入端口；重复调用会先摘掉旧的，避免重复监听
   const attachInput = (input: InputPort) => {
@@ -108,19 +109,22 @@ export function DevicePanel() {
         const msg = err instanceof Error ? err.message : String(err);
         setErrorMsg(
           !navigator.requestMIDIAccess
-            ? "Web MIDI not supported. Use Chrome or Edge."
-            : `MIDI access denied. Check browser permissions. (${msg})`
+            ? "当前浏览器不支持 Web MIDI，请使用 Chrome 或 Edge。"
+            : `MIDI 访问被拒绝，请检查浏览器权限。（${msg}）`
         );
         setMidiStatus("error");
       });
 
     return () => {
-      try { WebMidi.removeListener("connected"); } catch {}
-      try { WebMidi.removeListener("disconnected"); } catch {}
+      try {
+        WebMidi.removeListener("connected");
+      } catch {}
+      try {
+        WebMidi.removeListener("disconnected");
+      } catch {}
       bleRef.current?.disconnect();
       bleRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 看门狗：只在“曾经收到过时钟”的前提下判断，避免对不发时钟的琴误报
@@ -139,7 +143,8 @@ export function DevicePanel() {
       if (
         !chipRef.current?.contains(e.target as Node) &&
         !popoverRef.current?.contains(e.target as Node)
-      ) setOpen(false);
+      )
+        setOpen(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -149,14 +154,18 @@ export function DevicePanel() {
   const connectBle = async () => {
     setBleError(null);
     if (!isBleMidiSupported()) {
-      setBleError("这个浏览器不支持 Web Bluetooth，请用 Chrome/Edge");
+      setBleError("当前浏览器不支持 Web Bluetooth，请使用 Chrome 或 Edge。");
       return;
     }
     try {
       // 先摘掉有线输入，避免同一个琴既走 USB 又走蓝牙时重复触发
-      try { attachedRef.current?.removeListener(); } catch { /* ignore */ }
+      try {
+        attachedRef.current?.removeListener();
+      } catch {
+        /* ignore */
+      }
       attachedRef.current = null;
-      sawClockRef.current = false;   // BLE 不发时钟，别让看门狗误报
+      sawClockRef.current = false; // BLE 不发时钟，别让看门狗误报
 
       const conn = new BleMidiConnection();
       const name = await conn.connect({
@@ -195,7 +204,11 @@ export function DevicePanel() {
       return;
     }
     // 端口对象已经不在了：重新 enable 一次，等它重新枚举
-    try { WebMidi.disable(); } catch { /* ignore */ }
+    try {
+      WebMidi.disable();
+    } catch {
+      /* ignore */
+    }
     WebMidi.enable({ sysex: false })
       .then(() => {
         setInputs(listInputs());
@@ -210,6 +223,7 @@ export function DevicePanel() {
     if (!input) return;
     attachInput(input);
     selectedIdRef.current = id;
+    setSelectedId(id);
     sawClockRef.current = false;
     setMidiDevice(portLabel(input));
     setOpen(false);
@@ -228,6 +242,7 @@ export function DevicePanel() {
     }
     attachedRef.current = null;
     selectedIdRef.current = null;
+    setSelectedId(null);
     setMidiDevice(null);
     setOpen(false);
   };
@@ -239,7 +254,7 @@ export function DevicePanel() {
         <button
           ref={chipRef}
           onClick={() => setOpen((v) => !v)}
-          title={errorMsg ?? "MIDI error"}
+          title={errorMsg ?? "MIDI 错误"}
           className="midi-chip text-xs px-2 py-1 rounded cursor-help shrink-0"
           style={{
             color: "var(--color-warning)",
@@ -259,7 +274,7 @@ export function DevicePanel() {
                 className="px-3 py-1 text-xs font-semibold uppercase tracking-wide"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                Bluetooth LE MIDI
+                蓝牙 LE MIDI
               </div>
               <button
                 onClick={connectBle}
@@ -307,8 +322,8 @@ export function DevicePanel() {
           dead
             ? "设备 8 秒没有发数据（连时钟都停了）——USB 链路断了，点这里重连"
             : connected
-              ? `Connected: ${midiDeviceName}`
-              : "Select MIDI input device"
+              ? `已连接：${midiDeviceName}`
+              : "选择 MIDI 输入设备"
         }
         className="midi-chip flex items-center gap-2 text-xs font-semibold transition-colors shrink-0"
         style={{
@@ -337,42 +352,45 @@ export function DevicePanel() {
         ) : (
           <span style={{ fontSize: 11, lineHeight: 1, flexShrink: 0 }}>⚠</span>
         )}
-        <span
-          className="truncate"
-          style={{ maxWidth: 130 }}
-        >
+        <span className="truncate" style={{ maxWidth: 130 }}>
           {dead
             ? "设备无数据 · 点此重连"
             : connected
               ? midiDeviceName?.trim() || "MIDI 设备"
-              : "No MIDI device"}
+              : "无 MIDI 设备"}
         </span>
-        <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" style={{ opacity: 0.5, flexShrink: 0 }}>
-          <path d="M7 10l5 5 5-5z"/>
+        <svg
+          width="8"
+          height="8"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          style={{ opacity: 0.5, flexShrink: 0 }}
+        >
+          <path d="M7 10l5 5 5-5z" />
         </svg>
       </button>
 
       {/* Popover */}
       {open && (
-        <div
-          ref={popoverRef}
-          style={POPOVER_STYLE}
-        >
+        <div ref={popoverRef} style={POPOVER_STYLE}>
           <div
             className="px-3 py-2 text-xs font-semibold uppercase tracking-wide"
-            style={{ color: "var(--color-text-muted)", borderBottom: "1px solid var(--color-border)" }}
+            style={{
+              color: "var(--color-text-muted)",
+              borderBottom: "1px solid var(--color-border)",
+            }}
           >
-            MIDI Input
+            MIDI 输入
           </div>
 
           {inputs.length === 0 ? (
             <div className="px-3 py-3 text-xs" style={{ color: "var(--color-text-muted)" }}>
-              No MIDI devices found.
+              未找到 MIDI 设备。
             </div>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: "4px 0" }}>
               {inputs.map((port) => {
-                const isActive = port.id === selectedIdRef.current || port.name === midiDeviceName;
+                const isActive = port.id === selectedId || port.name === midiDeviceName;
                 return (
                   <li key={port.id}>
                     <button
@@ -391,7 +409,9 @@ export function DevicePanel() {
                       />
                       <span className="truncate">{port.name}</span>
                       {isActive && (
-                        <span className="ml-auto text-xs" style={{ color: "#4ade80" }}>✓</span>
+                        <span className="ml-auto text-xs" style={{ color: "#4ade80" }}>
+                          ✓
+                        </span>
                       )}
                     </button>
                   </li>
@@ -406,7 +426,7 @@ export function DevicePanel() {
               className="px-3 py-1 text-xs font-semibold uppercase tracking-wide"
               style={{ color: "var(--color-text-muted)" }}
             >
-              Bluetooth LE MIDI
+              蓝牙 LE MIDI
             </div>
             <button
               onClick={connectBle}
@@ -432,9 +452,14 @@ export function DevicePanel() {
               <button
                 onClick={disconnect}
                 className="w-full text-left px-3 py-2 text-xs transition-colors"
-                style={{ background: "transparent", color: "#f87171", border: "none", cursor: "pointer" }}
+                style={{
+                  background: "transparent",
+                  color: "#f87171",
+                  border: "none",
+                  cursor: "pointer",
+                }}
               >
-                Disconnect
+                断开
               </button>
             </div>
           )}

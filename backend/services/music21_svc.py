@@ -70,8 +70,8 @@ async def _run_in_music21_pool(fn: Callable, *args) -> object:
         )
     except asyncio.TimeoutError:
         raise RuntimeError(
-            "Processing timed out, the score may be too complex. "
-            "Try a simpler file or increase MUSIC21_TIMEOUT_S."
+            "处理超时，乐谱可能过于复杂。请尝试使用更简单的文件，"
+            "或调高 MUSIC21_TIMEOUT_S。"
         )
 
 

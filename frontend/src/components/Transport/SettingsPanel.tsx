@@ -7,66 +7,74 @@ import type {
   InstrumentId,
   ImpactStyle,
 } from "../../store/useAppStore";
-import { COLOR_PRESET_VALUES, INSTRUMENT_LABELS } from "../../store/useAppStore";
+import { COLOR_PRESET_VALUES } from "../../store/useAppStore";
 import { useState, createContext, useContext } from "react";
 
 /** Provides the Row's label to child Toggle buttons for aria-label. */
 const RowLabelContext = createContext<string>("");
 
 const NOTE_FILTER_OPTIONS: { value: NoteFilter; label: string; title: string }[] = [
-  { value: "all", label: "All", title: "Show all notes" },
-  { value: "white", label: "Natural", title: "Show only natural (white) key notes" },
-  { value: "black", label: "Sharps", title: "Show only sharp/flat (black) key notes" },
-  { value: "c_only", label: "C only", title: "Show only C notes" },
+  { value: "all", label: "全部", title: "显示所有音符" },
+  { value: "white", label: "白键", title: "仅显示白键上的自然音" },
+  { value: "black", label: "黑键", title: "仅显示黑键上的升/降音" },
+  { value: "c_only", label: "仅 C", title: "仅显示 C 音" },
 ];
 
 const COLOR_THEME_LABELS: Record<ColorTheme, string> = {
-  violet: "Violet",
-  classic: "Classic",
-  ocean: "Ocean",
-  forest: "Forest",
-  cascade: "Cascade",
-  custom: "Custom",
+  violet: "紫罗兰",
+  classic: "经典",
+  ocean: "海洋",
+  forest: "森林",
+  cascade: "瀑布",
+  custom: "自定义",
 };
 
 const NOTE_LABEL_OPTIONS: { value: NoteLabelMode; label: string; title: string }[] = [
-  { value: "none", label: "None", title: "No note name labels" },
-  { value: "c_only", label: "C only", title: "Label C notes with octave number (C4, C5…)" },
-  { value: "white", label: "Natural", title: "Label all natural (white) keys" },
-  { value: "black", label: "Sharps", title: "Label all sharp/flat (black) keys" },
-  { value: "all", label: "All", title: "Label every key" },
+  { value: "none", label: "无", title: "不显示音名标注" },
+  { value: "c_only", label: "仅 C", title: "为 C 音标注八度数字（C4、C5…）" },
+  { value: "white", label: "白键", title: "为所有白键标注音名" },
+  { value: "black", label: "黑键", title: "为所有黑键标注音名" },
+  { value: "all", label: "全部", title: "为每个琴键标注音名" },
 ];
+
+const INSTRUMENT_DISPLAY_LABELS: Record<InstrumentId, string> = {
+  grand: "三角钢琴",
+  bright: "明亮钢琴",
+  electric: "电钢琴",
+  harpsichord: "羽管键琴",
+  honkytonk: "走音钢琴",
+};
 
 const INSTRUMENT_OPTIONS: { value: InstrumentId; label: string; title: string }[] = [
   {
     value: "grand",
-    label: INSTRUMENT_LABELS.grand,
-    title: "Splendid Grand Piano - high-quality sampled concert grand",
+    label: INSTRUMENT_DISPLAY_LABELS.grand,
+    title: "高品质采样的音乐会三角钢琴",
   },
   {
     value: "bright",
-    label: INSTRUMENT_LABELS.bright,
-    title: "Bright Acoustic Piano - brighter attack and tone",
+    label: INSTRUMENT_DISPLAY_LABELS.bright,
+    title: "明亮钢琴：起音和音色更明快",
   },
   {
     value: "electric",
-    label: INSTRUMENT_LABELS.electric,
-    title: "CP80 Electric Grand Piano - vintage Yamaha electric grand",
+    label: INSTRUMENT_DISPLAY_LABELS.electric,
+    title: "电钢琴：经典款雅马哈 CP80 电声三角钢琴",
   },
   {
     value: "harpsichord",
-    label: INSTRUMENT_LABELS.harpsichord,
-    title: "Harpsichord - plucked strings, no velocity dynamic",
+    label: INSTRUMENT_DISPLAY_LABELS.harpsichord,
+    title: "羽管键琴：拨弦发声，不随按键力度变化",
   },
   {
     value: "honkytonk",
-    label: INSTRUMENT_LABELS.honkytonk,
-    title: "Honky-Tonk Piano - slightly out-of-tune saloon upright",
+    label: INSTRUMENT_DISPLAY_LABELS.honkytonk,
+    title: "走音钢琴：略微走音的酒吧立式钢琴",
   },
 ];
 
 function formatTranspose(n: number): string {
-  if (n === 0) return "original";
+  if (n === 0) return "原调";
   if (n > 0) return `+${n}♯`;
   return `${n}♭`;
 }
@@ -373,14 +381,14 @@ function ResetButton() {
         onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.75")}
         onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
       >
-        <MetronomeIcon /> Buy me a metronome
+        <MetronomeIcon /> 请我喝杯咖啡
       </a>
 
       <button
         onClick={handleClick}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        title="Reset all settings to their default values"
+        title="将所有设置恢复为默认值"
         style={{
           width: "100%",
           padding: "8px 0",
@@ -399,7 +407,7 @@ function ResetButton() {
           transition: "all 0.15s",
         }}
       >
-        {confirmed ? "Click again to confirm reset" : "Reset to defaults"}
+        {confirmed ? "再次点击以确认重置" : "恢复默认设置"}
       </button>
 
       {/* Logo mark - links to GitHub repo */}
@@ -412,7 +420,7 @@ function ResetButton() {
         >
           <img
             src="/logo.png"
-            alt="Bach to Basics on GitHub"
+            alt="Bach to Basics 的 GitHub 仓库"
             draggable={false}
             style={{
               width: 72,
@@ -495,9 +503,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           className="flex items-center justify-between shrink-0 border-b"
           style={{ borderColor: "var(--color-border)", padding: "14px 20px" }}
         >
-          <span style={{ fontSize: 16, fontWeight: 700, color: "var(--color-text)" }}>
-            Settings
-          </span>
+          <span style={{ fontSize: 16, fontWeight: 700, color: "var(--color-text)" }}>设置</span>
           <button
             onClick={onClose}
             style={{
@@ -514,8 +520,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               fontSize: 14,
               lineHeight: 1,
             }}
-            title="Close settings"
-            aria-label="Close settings"
+            title="关闭设置"
+            aria-label="关闭设置"
           >
             ×
           </button>
@@ -524,11 +530,11 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto" style={{ overflowX: "hidden" }}>
           {/* ── Appearance ─────────────────────────────────────────────────── */}
-          <Section title="Appearance">
+          <Section title="外观">
             {/* Color theme - swatch grid */}
             <div style={{ padding: "10px 0 4px" }}>
               <span style={{ fontSize: 13.5, color: "var(--color-text)", fontWeight: 400 }}>
-                Color theme
+                配色主题
               </span>
             </div>
             <div style={{ padding: "0 0 12px", display: "flex", flexDirection: "column", gap: 8 }}>
@@ -542,7 +548,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                       key={theme}
                       onClick={() => handleColorThemeChange(theme)}
                       title={COLOR_THEME_LABELS[theme]}
-                      aria-label={`Color theme: ${COLOR_THEME_LABELS[theme]}`}
+                      aria-label={`配色主题：${COLOR_THEME_LABELS[theme]}`}
                       aria-pressed={active}
                       style={{
                         display: "flex",
@@ -565,8 +571,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                       <div style={{ display: "flex", gap: 5 }}>
                         {(
                           [
-                            { color: colors.leftHand, label: "L" },
-                            { color: colors.rightHand, label: "R" },
+                            { color: colors.leftHand, label: "左" },
+                            { color: colors.rightHand, label: "右" },
                           ] as { color: string; label: string }[]
                         ).map(({ color, label }) => (
                           <div
@@ -643,9 +649,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                 {/* Live dots with L / R / ? labels */}
                 <div style={{ display: "flex", gap: 5 }}>
                   {[
-                    { key: "leftHand" as const, label: "L" },
-                    { key: "rightHand" as const, label: "R" },
-                    { key: "unknown" as const, label: "?" },
+                    { key: "leftHand" as const, label: "左" },
+                    { key: "rightHand" as const, label: "右" },
+                    { key: "unknown" as const, label: "其他" },
                   ].map(({ key, label }) => (
                     <div
                       key={key}
@@ -689,12 +695,12 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                         : "var(--color-text-muted)",
                   }}
                 >
-                  Custom
+                  自定义
                 </span>
                 <span
                   style={{ fontSize: 11, color: "var(--color-text-muted)", marginLeft: "auto" }}
                 >
-                  pick your own colors
+                  自选配色
                 </span>
               </button>
 
@@ -712,9 +718,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                 >
                   {(
                     [
-                      { key: "leftHand" as keyof CustomColors, label: "Left hand" },
-                      { key: "rightHand" as keyof CustomColors, label: "Right hand" },
-                      { key: "unknown" as keyof CustomColors, label: "Other" },
+                      { key: "leftHand" as keyof CustomColors, label: "左手" },
+                      { key: "rightHand" as keyof CustomColors, label: "右手" },
+                      { key: "unknown" as keyof CustomColors, label: "其他" },
                     ] as { key: keyof CustomColors; label: string }[]
                   ).map(({ key, label }) => (
                     <label
@@ -787,24 +793,24 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                     >
                       <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
                         <span style={{ fontSize: 13, color: "var(--color-text)", fontWeight: 500 }}>
-                          Differentiate hands
+                          区分左右手
                         </span>
                         <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>
-                          Works with two-track MIDI files
+                          为左右手使用不同颜色
                         </span>
                       </div>
                       <Toggle
                         active={settings.showHandColors}
                         onClick={() => updateSettings({ showHandColors: !settings.showHandColors })}
-                        aria-label="Differentiate hands"
+                        aria-label="区分左右手"
                       />
                     </div>
                     {settings.showHandColors && (
                       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                         {(
                           [
-                            { color: activeColors.leftHand, label: "Left hand" },
-                            { color: activeColors.rightHand, label: "Right hand" },
+                            { color: activeColors.leftHand, label: "左手" },
+                            { color: activeColors.rightHand, label: "右手" },
                           ] as { color: string; label: string }[]
                         ).map(({ color, label }) => (
                           <div
@@ -834,29 +840,29 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </div>
 
             {/* ── Keyboard sub-group ──────────────────────────────────────── */}
-            <SubHeader>Keyboard</SubHeader>
+            <SubHeader>键盘</SubHeader>
 
             {/* Key color - custom picker with mini piano-key previews */}
-            <Row label="Key color" title="Visual colour of the piano keyboard's white keys">
+            <Row label="琴键颜色" title="钢琴键盘白键的外观颜色">
               <div
                 role="radiogroup"
-                aria-label="Piano key colour"
+                aria-label="琴键颜色"
                 style={{ display: "inline-flex", gap: 6 }}
               >
                 {(
                   [
                     {
                       value: "white" as const,
-                      label: "White",
-                      title: "Bright white piano keys",
+                      label: "白色",
+                      title: "明亮的白色琴键",
                       topColor: "#c4c4bc",
                       midColor: "#f5f5f0",
                       btmColor: "#e4e4dc",
                     },
                     {
                       value: "ivory" as const,
-                      label: "Ivory",
-                      title: "Warm cream-toned piano keys",
+                      label: "象牙色",
+                      title: "暖色调的象牙白琴键",
                       topColor: "#cdc8a8",
                       midColor: "#fff8e7",
                       btmColor: "#e8e0c8",
@@ -923,14 +929,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               </div>
             </Row>
 
-            <Row
-              label="Labels"
-              title="Which keys on the piano keyboard display their note name"
-              sublabel="on the keyboard"
-              stacked
-            >
+            <Row label="音名标注" title="钢琴键盘上哪些琴键显示音名" sublabel="键盘上" stacked>
               <BtnGroup
-                aria-label="Keyboard label mode"
+                aria-label="键盘音名标注模式"
                 options={NOTE_LABEL_OPTIONS}
                 value={settings.noteLabelMode}
                 onChange={(v) => updateSettings({ noteLabelMode: v })}
@@ -939,9 +940,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Use flats ♭"
-              sublabel="affects all note labels"
-              title="Show accidentals as flats (D♭) instead of sharps (C♯)"
+              label="使用降号 ♭"
+              sublabel="作用于所有音名标注"
+              title="将变化音显示为降号（D♭）而不是升号（C♯）"
             >
               <Toggle
                 active={settings.useFlats}
@@ -950,16 +951,11 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             {/* ── Falling notes sub-group ─────────────────────────────────── */}
-            <SubHeader>Falling notes</SubHeader>
+            <SubHeader>下落音符</SubHeader>
 
-            <Row
-              label="Labels"
-              title="Which falling note bars display their pitch name"
-              sublabel="on note bars"
-              stacked
-            >
+            <Row label="音名标注" title="哪些下落音符条显示音名" sublabel="音符条上" stacked>
               <BtnGroup
-                aria-label="Falling note bar label mode"
+                aria-label="下落音符条音名标注模式"
                 options={NOTE_LABEL_OPTIONS}
                 value={settings.fallingNotesLabelMode}
                 onChange={(v) => updateSettings({ fallingNotesLabelMode: v })}
@@ -968,13 +964,13 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Note filter"
-              sublabel="which notes appear in canvas"
-              title="Show only a subset of notes in the falling notes view"
+              label="音符筛选"
+              sublabel="画布中显示哪些音符"
+              title="在下落音符视图中仅显示部分音符"
               stacked
             >
               <BtnGroup
-                aria-label="Note filter"
+                aria-label="音符筛选"
                 options={NOTE_FILTER_OPTIONS}
                 value={settings.noteFilter}
                 onChange={(v) => updateSettings({ noteFilter: v })}
@@ -983,9 +979,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Octave grid"
-              sublabel="separator lines between octaves"
-              title="Draw subtle separator lines between octaves in the falling notes view"
+              label="八度网格"
+              sublabel="八度之间的分隔线"
+              title="在下落音符视图中绘制八度之间的细分隔线"
             >
               <Toggle
                 active={settings.showGrid}
@@ -994,9 +990,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Min note height"
-              sublabel="prevents staccato notes from disappearing"
-              title="Minimum pixel height for note bars - keeps short staccato notes visible at any tempo"
+              label="最小音符高度"
+              sublabel="避免断奏音符消失"
+              title="音符条的最小像素高度，确保短促的断奏音符在任何速度下都可见"
               stacked
             >
               <div className="flex items-center gap-1.5">
@@ -1008,8 +1004,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   step={1}
                   value={settings.minNoteHeight}
                   onChange={(e) => updateSettings({ minNoteHeight: Number(e.target.value) })}
-                  aria-label="Minimum note height in pixels"
-                  aria-valuetext={`${settings.minNoteHeight}px`}
+                  aria-label="最小音符高度（像素）"
+                  aria-valuetext={`${settings.minNoteHeight} 像素`}
                   className="flex-1"
                   style={rangeStyle(settings.minNoteHeight, 4, 24)}
                 />
@@ -1023,15 +1019,15 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                     textAlign: "right",
                   }}
                 >
-                  {settings.minNoteHeight}px
+                  {settings.minNoteHeight} 像素
                 </span>
               </div>
             </Row>
 
             <Row
-              label="Note roundness"
-              sublabel="corner radius of note bars"
-              title="Border radius of falling note bars - 0 is sharp corners, 12 is fully rounded"
+              label="音符圆角"
+              sublabel="音符条的圆角半径"
+              title="下落音符条的圆角半径：0 为直角，12 为完全圆角"
               stacked
             >
               <div className="flex items-center gap-1.5">
@@ -1043,8 +1039,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   step={1}
                   value={settings.noteCornerRadius}
                   onChange={(e) => updateSettings({ noteCornerRadius: Number(e.target.value) })}
-                  aria-label="Note corner radius"
-                  aria-valuetext={`${settings.noteCornerRadius}`}
+                  aria-label="音符圆角半径"
+                  aria-valuetext={`${settings.noteCornerRadius} 像素`}
                   className="flex-1"
                   style={rangeStyle(settings.noteCornerRadius, 0, 12)}
                 />
@@ -1058,15 +1054,15 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                     textAlign: "right",
                   }}
                 >
-                  {settings.noteCornerRadius}px
+                  {settings.noteCornerRadius} 像素
                 </span>
               </div>
             </Row>
 
             <Row
-              label="Note outline"
-              sublabel="colored border around note bars"
-              title="Draw a colored border stroke around each falling note bar using its hand color"
+              label="音符描边"
+              sublabel="音符条周围的彩色边框"
+              title="按左右手配色为每个下落音符条绘制彩色描边"
             >
               <Toggle
                 active={settings.showNoteOutline}
@@ -1075,9 +1071,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Analyze MIDI key changes"
-              sublabel="infer signatures when the MIDI omits them"
-              title="Analyze key signatures for MIDI files without key events. Confident later key changes are marked in the score."
+              label="分析 MIDI 调号变化"
+              sublabel="MIDI 缺少调号时自动推断"
+              title="为不含调号事件的 MIDI 文件推断调号，并在乐谱中标出把握较大的后续转调。"
             >
               <Toggle
                 active={settings.autoAnalyzeKey}
@@ -1086,9 +1082,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="White score background"
-              sublabel="keep sheet music on white in dark mode"
-              title="Render sheet music on a white background even in dark mode"
+              label="白色乐谱背景"
+              sublabel="深色模式下保持乐谱为白底"
+              title="即使处于深色模式，也将乐谱渲染在白色背景上"
             >
               <Toggle
                 active={settings.sheetMusicWhiteBackground}
@@ -1100,11 +1096,11 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           </Section>
 
           {/* ── Overlays ───────────────────────────────────────────────────── */}
-          <Section title="Overlays">
+          <Section title="叠加显示">
             <Row
-              label="Finger numbers"
-              sublabel="1-5 hints on the piano keyboard"
-              title="Show finger number hints on the piano keyboard"
+              label="指法数字"
+              sublabel="键盘上的 1-5 指法提示"
+              title="在钢琴键盘上显示手指编号提示"
             >
               {doc?.musicXml && (
                 <button
@@ -1112,8 +1108,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   disabled={isGeneratingFingering}
                   title={
                     doc.fingeringVersion !== "none"
-                      ? "Refine finger numbers using the Parncutt algorithm. Existing fingerings are kept as anchors and the algorithm only fills in gaps - useful for editorial scores (e.g. Henle) where only hard passages are annotated."
-                      : "Generate finger number hints using the Parncutt algorithm"
+                      ? "使用 Parncutt 算法优化指法。已有指法会作为锚点保留，算法只补充缺失的部分；适合仅标注了难点段落的审定版乐谱（如亨勒版）。"
+                      : "使用 Parncutt 算法生成指法提示"
                   }
                   style={{
                     fontSize: 11,
@@ -1131,10 +1127,10 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   }}
                 >
                   {isGeneratingFingering
-                    ? "Generating…"
+                    ? "生成中…"
                     : doc.fingeringVersion !== "none"
-                      ? "Regenerate"
-                      : "Generate"}
+                      ? "重新生成"
+                      : "生成"}
                 </button>
               )}
               <Toggle
@@ -1145,9 +1141,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
 
             {settings.showFingering && (
               <Row
-                label="Also on falling notes"
-                sublabel="appends digit to each note bar"
-                title="Also overlay finger digits on the falling-note bars (off by default - visually busier)"
+                label="同时显示在下落音符上"
+                sublabel="在每个音符条上附加数字"
+                title="同时在下落音符条上叠加指法数字（默认关闭，画面会更繁杂）"
               >
                 <Toggle
                   active={settings.showFingeringOnNotes}
@@ -1158,11 +1154,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               </Row>
             )}
 
-            <Row
-              label="Measure numbers"
-              sublabel="on the left edge of falling notes"
-              title="Show measure numbers along the left edge of the falling notes view"
-            >
+            <Row label="小节号" sublabel="显示在下落音符左侧" title="在下落音符视图左侧显示小节号">
               <Toggle
                 active={settings.showMeasureNums}
                 onClick={() => updateSettings({ showMeasureNums: !settings.showMeasureNums })}
@@ -1170,9 +1162,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Beat lines"
-              sublabel="horizontal grid lines at each beat"
-              title="Draw faint horizontal lines at each beat and measure boundary to aid rhythm reading"
+              label="节拍线"
+              sublabel="每拍处的水平网格线"
+              title="在每拍和小节边界绘制细淡的水平线，便于辨读节奏"
             >
               <Toggle
                 active={settings.showBeatLines}
@@ -1181,9 +1173,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Sustain pedal"
-              sublabel="shaded bands show CC64 pedal regions"
-              title="Visualize sustain pedal (CC64) on/off periods as semi-transparent bands in the falling notes view"
+              label="延音踏板"
+              sublabel="用阴影带显示 CC64 踏板区间"
+              title="在下落音符视图中，用半透明色带显示延音踏板（CC64）踩下与松开的区间"
             >
               <Toggle
                 active={settings.showSustainPedal}
@@ -1192,9 +1184,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Sustained note ghost"
-              sublabel="ghost at keyboard while pedal is held"
-              title="Keep a faint ghost indicator for notes that have ended while the sustain pedal is still held"
+              label="延音音符残影"
+              sublabel="踏板踩下时在键盘上保留残影"
+              title="延音踏板仍踩下时，为已结束的音符保留淡淡的残影提示"
             >
               <Toggle
                 active={settings.showSustainedNotes}
@@ -1203,33 +1195,33 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Impact effect"
-              sublabel="visual when notes hit the keyboard"
-              title="Choose the visual effect that plays when a note reaches the hit line"
+              label="击打特效"
+              sublabel="音符触键时的视觉效果"
+              title="选择音符到达击打线时播放的视觉效果"
               stacked
             >
               <BtnGroup
-                aria-label="Impact effect style"
+                aria-label="击打特效样式"
                 options={[
                   {
                     value: "off" as ImpactStyle,
-                    label: "Off",
-                    title: "No visual effect on note impact",
+                    label: "关闭",
+                    title: "音符击打时无视觉效果",
                   },
                   {
                     value: "bloom" as ImpactStyle,
-                    label: "Bloom",
-                    title: "Soft expanding ring (default)",
+                    label: "绽放",
+                    title: "柔和扩散的光环（默认）",
                   },
                   {
                     value: "side" as ImpactStyle,
-                    label: "Side",
-                    title: "Particles burst left & right from note edges at impact",
+                    label: "两侧",
+                    title: "击打时从音符边缘向左右两侧迸发粒子",
                   },
                   {
                     value: "trail" as ImpactStyle,
-                    label: "Trail",
-                    title: "Sparkles drift off the bar sides as it falls",
+                    label: "拖尾",
+                    title: "音符下落时，星屑从音符条两侧飘散",
                   },
                 ]}
                 value={settings.impactStyle}
@@ -1239,18 +1231,18 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           </Section>
 
           {/* ── Playback ───────────────────────────────────────────────────── */}
-          <Section title="Playback">
+          <Section title="播放">
             <Row
-              label="Note window"
-              sublabel="seconds of notes visible at once"
-              title="How many seconds of music are visible in the falling notes view at once. Lower = notes appear larger and slower."
+              label="音符可见时长"
+              sublabel="同时显示的音符时长（秒）"
+              title="下落音符视图中同时显示多少秒的音乐。数值越小，音符显示得越大、下落越慢。"
               stacked
             >
               <div className="flex items-center gap-1.5">
                 <span
                   style={{ fontSize: 10, color: "var(--color-text-muted)", whiteSpace: "nowrap" }}
                 >
-                  2s
+                  2 秒
                 </span>
                 <input
                   type="range"
@@ -1259,15 +1251,15 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   step={0.5}
                   value={settings.viewportSeconds}
                   onChange={(e) => updateSettings({ viewportSeconds: Number(e.target.value) })}
-                  aria-label="Note window - seconds of music visible"
-                  aria-valuetext={`${settings.viewportSeconds} seconds`}
+                  aria-label="音符可见时长（秒）"
+                  aria-valuetext={`${settings.viewportSeconds} 秒`}
                   className="flex-1"
                   style={rangeStyle(settings.viewportSeconds, 2, 10)}
                 />
                 <span
                   style={{ fontSize: 10, color: "var(--color-text-muted)", whiteSpace: "nowrap" }}
                 >
-                  10s
+                  10 秒
                 </span>
                 <span
                   className="text-xs tabular-nums"
@@ -1278,15 +1270,15 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                     textAlign: "right",
                   }}
                 >
-                  {settings.viewportSeconds}s
+                  {settings.viewportSeconds} 秒
                 </span>
               </div>
             </Row>
 
             <Row
-              label="Transpose"
-              sublabel="shift all notes by semitones"
-              title="Shift all notes up or down by semitones. Affects both audio playback and display."
+              label="移调"
+              sublabel="按半音整体升降音符"
+              title="将全部音符升高或降低若干半音，音频播放与画面显示同步生效。"
               stacked
             >
               <div className="flex items-center gap-1.5">
@@ -1302,7 +1294,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   step={1}
                   value={settings.transposeSemitones}
                   onChange={(e) => updateSettings({ transposeSemitones: Number(e.target.value) })}
-                  aria-label="Transpose in semitones"
+                  aria-label="移调（半音）"
                   aria-valuetext={formatTranspose(settings.transposeSemitones)}
                   className="flex-1"
                   style={rangeStyle(settings.transposeSemitones, -6, 6)}
@@ -1329,9 +1321,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Audio offset"
-              sublabel="compensate for audio interface latency"
-              title="Shift audio scheduling by ±ms. Positive values play audio earlier - use this if you hear notes after the visual cue due to interface or Bluetooth latency."
+              label="渲染延迟"
+              sublabel="补偿音频接口延迟"
+              title="以毫秒为单位微调音频调度；正值会让音频更早播放。如果因音频接口或蓝牙延迟，听到的声音落后于画面，可用此项校正。"
               stacked
             >
               <div className="flex items-center gap-1.5">
@@ -1347,8 +1339,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   step={5}
                   value={settings.renderOffset}
                   onChange={(e) => updateSettings({ renderOffset: Number(e.target.value) })}
-                  aria-label="Audio offset in milliseconds"
-                  aria-valuetext={`${settings.renderOffset}ms`}
+                  aria-label="渲染延迟（毫秒）"
+                  aria-valuetext={`${settings.renderOffset} 毫秒`}
                   className="flex-1"
                   style={rangeStyle(settings.renderOffset, -200, 200)}
                 />
@@ -1367,15 +1359,15 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   }}
                 >
                   {settings.renderOffset > 0 ? `+${settings.renderOffset}` : settings.renderOffset}
-                  ms
+                  {" 毫秒"}
                 </span>
               </div>
             </Row>
 
             <Row
-              label="Scroll to seek"
-              sublabel="mouse wheel scrubs playback position"
-              title="When enabled, scrolling the mouse wheel on the falling notes canvas moves the playback position forward or backward"
+              label="滚轮定位"
+              sublabel="鼠标滚轮定位播放位置"
+              title="启用后，在下落音符画布上滚动鼠标滚轮可向前或向后移动播放位置"
             >
               <Toggle
                 active={settings.scrollToSeek}
@@ -1384,13 +1376,13 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Instrument"
-              sublabel="sound used for playback"
-              title="The instrument sound used when playing back notes. Switching loads new samples from the CDN."
+              label="乐器"
+              sublabel="播放时使用的音色"
+              title="播放音符时使用的乐器音色。切换后将从 CDN 加载新的采样。"
               stacked
             >
               <BtnGroup
-                aria-label="Instrument"
+                aria-label="乐器"
                 options={INSTRUMENT_OPTIONS}
                 value={settings.instrument}
                 onChange={(v) => updateSettings({ instrument: v as InstrumentId })}
@@ -1398,12 +1390,12 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               />
             </Row>
 
-            <SubHeader>Practice</SubHeader>
+            <SubHeader>练习</SubHeader>
 
             <Row
-              label="Wait mode"
-              sublabel="pause playback until the target note is played"
-              title="Pause playback at each target note until you play it"
+              label="等待模式"
+              sublabel="播放会暂停，直到弹对目标音符"
+              title="在每个目标音符处暂停播放，直到你弹出该音"
             >
               <Toggle
                 active={settings.waitMode}
@@ -1412,9 +1404,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Strict wait"
-              sublabel="only count notes pressed while waiting"
-              title="Strict mode ignores notes played early. Normal mode accepts the correct note up to 150 ms early in real time."
+              label="严格等待"
+              sublabel="只计入等待期间按下的音符"
+              title="严格模式会忽略提前弹出的音符。普通模式允许提前最多 150 毫秒弹出正确音符。"
             >
               <Toggle
                 active={settings.waitStrict}
@@ -1423,30 +1415,28 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Wait hand"
-              sublabel="which hand triggers wait mode pauses"
-              title="When Wait mode is active, choose which hand's notes cause playback to pause until you play them"
+              label="等待手"
+              sublabel="哪只手会触发等待模式暂停"
+              title="等待模式启用时，选择哪只手的音符会使播放暂停，直到你弹出它们"
               stacked
             >
               <BtnGroup
-                aria-label="Wait mode hand"
+                aria-label="等待模式的手"
                 options={[
                   {
                     value: "left" as const,
-                    label: "Left",
-                    title:
-                      "Pause only for left hand notes - right hand plays through automatically",
+                    label: "左手",
+                    title: "只对左手音符暂停，右手自动继续播放",
                   },
                   {
                     value: "both" as const,
-                    label: "Both",
-                    title: "Pause for both hands (default)",
+                    label: "双手",
+                    title: "左右手都会暂停（默认）",
                   },
                   {
                     value: "right" as const,
-                    label: "Right",
-                    title:
-                      "Pause only for right hand notes - left hand plays through automatically",
+                    label: "右手",
+                    title: "只对右手音符暂停，左手自动继续播放",
                   },
                 ]}
                 value={settings.waitForHand}
@@ -1456,9 +1446,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Hand volumes"
-              sublabel="balance each hand independently"
-              title="Reduce a hand's volume without muting it - useful when drilling the other hand"
+              label="左右手音量"
+              sublabel="分别调节左右手音量"
+              title="可单独降低某只手的音量而不静音，适合单独练习另一只手"
               stacked
             >
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1472,7 +1462,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                         flexShrink: 0,
                       }}
                     >
-                      {hand === "left" ? "Left" : "Right"}
+                      {hand === "left" ? "左手" : "右手"}
                     </span>
                     <input
                       type="range"
@@ -1485,7 +1475,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                           handVolume: { ...settings.handVolume, [hand]: Number(e.target.value) },
                         })
                       }
-                      aria-label={`${hand === "left" ? "Left" : "Right"} hand volume`}
+                      aria-label={`${hand === "left" ? "左手" : "右手"}音量`}
                       aria-valuetext={`${Math.round(settings.handVolume[hand] * 100)}%`}
                       className="flex-1"
                       style={rangeStyle(settings.handVolume[hand], 0, 1)}
@@ -1507,17 +1497,17 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Count-in bars"
-              sublabel="silent bars before playback starts"
-              title="Number of metronome bars to count before playback begins. Useful for getting your hands ready."
+              label="预备拍小节数"
+              sublabel="播放前无音符的小节数"
+              title="开始播放前用节拍器数的小节数，方便双手做好准备。"
               stacked
             >
               <BtnGroup
-                aria-label="Count-in bars"
+                aria-label="预备拍小节数"
                 options={[
-                  { value: 0 as const, label: "0 bars", title: "No count-in - start immediately" },
-                  { value: 1 as const, label: "1 bar", title: "One bar count-in" },
-                  { value: 2 as const, label: "2 bars", title: "Two bars count-in" },
+                  { value: 0 as const, label: "0 小节", title: "无预备拍，立即开始" },
+                  { value: 1 as const, label: "1 小节", title: "预备拍 1 小节" },
+                  { value: 2 as const, label: "2 小节", title: "预备拍 2 小节" },
                 ]}
                 value={settings.countInBars}
                 onChange={(v) => updateSettings({ countInBars: v as 0 | 1 | 2 })}
@@ -1526,9 +1516,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
-              label="Speed trainer"
-              sublabel="ramps tempo up after each loop pass"
-              title="Automatically increase tempo after each complete loop pass, stepping from Start% up to End%"
+              label="速度训练"
+              sublabel="每完成一轮 A/B 循环后提升速度"
+              title="每完成一次完整 A/B 循环后自动提升速度，从起始速度逐步提高到结束速度"
             >
               <Toggle
                 active={settings.speedTrainer.enabled}
@@ -1547,9 +1537,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             {settings.speedTrainer.enabled && (
               <>
                 <Row
-                  label="Start speed"
-                  sublabel="Tempo % when trainer begins"
-                  title="Tempo percentage to start from when the speed trainer resets"
+                  label="起始速度"
+                  sublabel="训练开始时的速度百分比"
+                  title="速度训练重置时的起始速度百分比"
                   stacked
                 >
                   <div className="flex items-center gap-1.5">
@@ -1576,7 +1566,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                           },
                         })
                       }
-                      aria-label="Speed trainer start percentage"
+                      aria-label="速度训练起始速度百分比"
                       aria-valuetext={`${settings.speedTrainer.startPct}%`}
                       className="flex-1"
                       style={rangeStyle(settings.speedTrainer.startPct, 25, 100)}
@@ -1605,9 +1595,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                 </Row>
 
                 <Row
-                  label="End speed"
-                  sublabel="Maximum tempo % to reach"
-                  title="Maximum tempo percentage the speed trainer will reach (100 = full speed)"
+                  label="结束速度"
+                  sublabel="可达到的最高速度百分比"
+                  title="速度训练能达到的最高速度百分比（100 即原速）"
                   stacked
                 >
                   <div className="flex items-center gap-1.5">
@@ -1634,7 +1624,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                           },
                         })
                       }
-                      aria-label="Speed trainer end percentage"
+                      aria-label="速度训练结束速度百分比"
                       aria-valuetext={`${settings.speedTrainer.endPct}%`}
                       className="flex-1"
                       style={rangeStyle(settings.speedTrainer.endPct, 50, 200)}
@@ -1663,9 +1653,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                 </Row>
 
                 <Row
-                  label="Step"
-                  sublabel="% added per loop pass"
-                  title="How many percentage points to add to the tempo after each complete loop pass"
+                  label="增幅"
+                  sublabel="每轮 A/B 循环增加的百分比"
+                  title="每完成一次完整 A/B 循环后速度增加的百分点"
                   stacked
                 >
                   <div className="flex items-center gap-1.5">
@@ -1692,7 +1682,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                           },
                         })
                       }
-                      aria-label="Speed trainer step percentage"
+                      aria-label="速度训练增幅百分比"
                       aria-valuetext={`${settings.speedTrainer.stepPct}%`}
                       className="flex-1"
                       style={rangeStyle(settings.speedTrainer.stepPct, 1, 20)}

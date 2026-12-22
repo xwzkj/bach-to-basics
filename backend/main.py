@@ -60,10 +60,10 @@ def _require_api_key(key: str | None = Security(_API_KEY_HEADER)) -> None:
         return  # auth genuinely not configured (dev mode)
     if not expected:
         # Empty string = broken deployment config; reject loudly
-        raise HTTPException(status_code=500, detail="Server authentication misconfigured")
+        raise HTTPException(status_code=500, detail="服务器认证配置错误")
     # T2-2: constant-time comparison prevents timing-based key extraction
     if not hmac.compare_digest(key or "", expected):
-        raise HTTPException(status_code=403, detail="Forbidden")
+        raise HTTPException(status_code=403, detail="无权访问")
 
 
 # ── Startup checks ────────────────────────────────────────────────────────────
@@ -232,7 +232,7 @@ async def _rate_limit(request: Request, call_next) -> Response:
             window = [t for t in _rate_window[ip] if now - t < 60.0]
             if len(window) >= limit:
                 return Response(
-                    content='{"detail":"Too many requests - please wait a moment."}',
+                    content='{"detail":"请求过于频繁，请稍后再试。"}',
                     status_code=429,
                     media_type="application/json",
                     headers={"Retry-After": "60"},

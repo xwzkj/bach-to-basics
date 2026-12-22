@@ -5,7 +5,7 @@ import { SheetMusicView } from "../components/SheetMusic/SheetMusicView";
 import { TransportControls } from "../components/Transport/TransportControls";
 import { SettingsPanel } from "../components/Transport/SettingsPanel";
 import { DevicePanel } from "../components/DevicePanel/DevicePanel";
-import { SightReadingView } from "./SightReadingView";
+import { Drills, DrillSwitch, type DrillMode } from "./Drills";
 import { useAppStore } from "../store/useAppStore";
 import type { LayoutMode } from "../store/useAppStore";
 import bus from "../engine/EventBus";
@@ -13,34 +13,35 @@ import { midiToPitch, keySignatureToLabel } from "@bach-to-basics/shared";
 import { syncEngine } from "../engine/SyncEngine";
 
 const TAB_LABELS: Record<LayoutMode, string> = {
-  piano: "Piano",
-  falling: "Notes",
-  sheet: "Sheet",
-  all: "All",
+  piano: "钢琴",
+  falling: "音符",
+  sheet: "乐谱",
+  all: "全部",
 };
 
 const TAB_TITLES: Record<LayoutMode, string> = {
-  piano: "Show only the piano keyboard view",
-  falling: "Show only the falling notes view",
-  sheet: "Show only the sheet music view",
-  all: "Show all views at once",
+  piano: "仅显示钢琴键盘视图",
+  falling: "仅显示下落音符视图",
+  sheet: "仅显示乐谱视图",
+  all: "同时显示所有视图",
 };
 
 export function PracticeView() {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // "sight" swaps the practice workspace for the sight-reading drill. The app
+  // "drills" swaps the practice workspace for the drill suite. The app
   // shell (header, MIDI panel, theme/fullscreen controls) stays mounted, so the
   // selected MIDI keyboard keeps working across the switch.
-  const [view, setView] = useState<"practice" | "sight">("practice");
+  const [view, setView] = useState<"practice" | "drills">("practice");
+  const [drill, setDrill] = useState<DrillMode>("sight");
 
-  const openSightReading = useCallback(() => {
+  const openDrills = useCallback(() => {
     const playbackStatus = useAppStore.getState().status;
     if (playbackStatus === "playing" || playbackStatus === "waiting") syncEngine.pause();
     setSettingsOpen(false);
-    setView("sight");
+    setView("drills");
   }, []);
 
-  const closeSightReading = useCallback(() => setView("practice"), []);
+  const closeDrills = useCallback(() => setView("practice"), []);
 
   // ── 全屏 ─────────────────────────────────────────────────────────────────
   // 移动浏览器地址栏会吃掉高度，全屏后可视区域最大；iOS 上 requestFullscreen
@@ -211,13 +212,13 @@ export function PracticeView() {
 
   // Escape returns from the sight-reading drill to the practice workspace.
   useEffect(() => {
-    if (view !== "sight") return;
+    if (view !== "drills") return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeSightReading();
+      if (e.key === "Escape") closeDrills();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [view, closeSightReading]);
+  }, [view, closeDrills]);
 
   const loadFile = useCallback(
     (file: File) => {
@@ -298,37 +299,27 @@ export function PracticeView() {
               to
             </span>
             <span style={{ fontWeight: 700, color: "var(--color-text)" }}>Basics</span>
-            <span className="sr-only"> on GitHub</span>
+            <span className="sr-only"> 在 GitHub 上</span>
           </span>
         </a>
 
-        {/* Center: layout mode tabs (practice) or a back link (sight reading) */}
+        {/* Center: layout mode tabs (practice) or drill back + switch (single row) */}
         <div className="header-tabs flex items-center">
-          {view === "sight" ? (
-            <button
-              onClick={closeSightReading}
-              title="Back to practice (Esc)"
-              aria-label="Back to practice"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-                height: 30,
-                padding: "0 12px",
-                borderRadius: 999,
-                background: "var(--color-surface-2)",
-                border: "1px solid var(--color-border)",
-                color: "var(--color-text-muted)",
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: "pointer",
-                fontFamily: "inherit",
-                whiteSpace: "nowrap",
-              }}
-            >
-              <BackIcon />
-              <span className="hidden sm:inline">Practice</span>
-            </button>
+          {view === "drills" ? (
+            <div className="drill-header-nav">
+              <button
+                type="button"
+                onClick={closeDrills}
+                className="drill-back-button"
+                title="返回练琴（Esc）"
+                aria-label="返回练琴"
+              >
+                <BackIcon />
+                <span className="drill-back-label">返回</span>
+              </button>
+              <span className="drill-header-divider" aria-hidden="true" />
+              <DrillSwitch mode={drill} onChange={setDrill} />
+            </div>
           ) : (
             <div
               className="flex items-center"
@@ -370,9 +361,9 @@ export function PracticeView() {
             otherwise React would remount it and drop the MIDI port/Bluetooth link. */}
         <div className="flex items-center gap-1" style={{ marginLeft: "auto" }}>
           <button
-            onClick={openSightReading}
-            title="Sight reading practice"
-            aria-label="Sight reading practice"
+            onClick={openDrills}
+            title="练习中心：读谱、听音与节奏"
+            aria-label="练习中心：读谱、听音与节奏"
             className="flex items-center justify-center shrink-0 transition-colors"
             style={{
               display: view === "practice" ? "flex" : "none",
@@ -391,14 +382,14 @@ export function PracticeView() {
             }}
           >
             <StaffIcon />
-            <span className="hidden sm:inline">Sight</span>
+            <span className="hidden sm:inline">练习</span>
           </button>
           <DevicePanel />
           {canFullscreen && (
             <button
               onClick={toggleFullscreen}
-              title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              title={isFullscreen ? "退出全屏" : "进入全屏"}
+              aria-label={isFullscreen ? "退出全屏" : "进入全屏"}
               className="flex items-center justify-center rounded transition-colors shrink-0"
               style={{
                 width: 30,
@@ -413,8 +404,8 @@ export function PracticeView() {
           )}
           <button
             onClick={() => updateSettings({ theme: settings.theme === "dark" ? "light" : "dark" })}
-            title={settings.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            aria-label={settings.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={settings.theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
+            aria-label={settings.theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
             className="flex items-center justify-center rounded transition-colors shrink-0"
             style={{
               width: 30,
@@ -428,8 +419,8 @@ export function PracticeView() {
           </button>
           <button
             onClick={() => setSettingsOpen(true)}
-            title="Settings"
-            aria-label="Open settings"
+            title="设置"
+            aria-label="打开设置"
             className="flex items-center justify-center rounded transition-colors shrink-0"
             style={{
               display: view === "practice" ? "flex" : "none",
@@ -455,8 +446,8 @@ export function PracticeView() {
           sheet (top, horizontal strip) / falling notes (middle) / piano (bottom).
           The dedicated "sheet" mode keeps a full vertical page (better for reading). */}
       <main className="flex flex-1 overflow-hidden min-h-0 relative">
-        {view === "sight" ? (
-          <SightReadingView />
+        {view === "drills" ? (
+          <Drills mode={drill} />
         ) : (
           <div
             className="flex flex-col flex-1 min-h-0 overflow-hidden"
@@ -505,7 +496,7 @@ export function PracticeView() {
 
       {/* ── Empty state overlay (practice view only) ──────────────────────── */}
       {view === "practice" && !doc && !isLoadingDocument && (
-        <EmptyState onImport={loadFile} onSightReading={openSightReading} />
+        <EmptyState onImport={loadFile} onDrills={openDrills} />
       )}
 
       {/* ── Error toast (practice view only) ──────────────────────────────── */}
@@ -532,10 +523,10 @@ export function PracticeView() {
 
 function EmptyState({
   onImport,
-  onSightReading,
+  onDrills,
 }: {
   onImport: (file: File) => void;
-  onSightReading: () => void;
+  onDrills: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   return (
@@ -574,10 +565,10 @@ function EmptyState({
 
       <div style={{ maxWidth: 300 }}>
         <div style={{ fontSize: 18, fontWeight: 700, color: "var(--color-text)", marginBottom: 8 }}>
-          No file loaded
+          未加载文件
         </div>
         <div style={{ fontSize: 13, color: "var(--color-text-muted)", lineHeight: 1.6 }}>
-          Import a MIDI, MusicXML, PDF sheet music, or audio recording to start practicing
+          导入 MIDI、MusicXML、PDF 乐谱或音频录音，开始练习
         </div>
       </div>
 
@@ -611,16 +602,16 @@ function EmptyState({
         }}
       >
         <UploadIconLg />
-        Import a file
+        导入文件
       </button>
 
       <span style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: -10 }}>
-        or drag &amp; drop anywhere
+        或拖放到任意位置
       </span>
 
       {/* Secondary entry: no file needed for the sight-reading drill */}
       <button
-        onClick={onSightReading}
+        onClick={onDrills}
         style={{
           pointerEvents: "all",
           marginTop: -6,
@@ -639,7 +630,7 @@ function EmptyState({
         }}
       >
         <StaffIcon size={14} />
-        Sight-reading practice
+        读谱 · 听音 · 节奏
       </button>
 
       <input
@@ -817,7 +808,7 @@ function StatusBar() {
         <>
           {isActive && (
             <span style={{ color: "var(--color-accent)", fontWeight: 600, flexShrink: 0 }}>
-              Playing
+              播放中
             </span>
           )}
           <span className="truncate" style={{ minWidth: 0 }}>
@@ -845,14 +836,14 @@ function StatusBar() {
           )}
         </>
       ) : (
-        <span>No file loaded - drag &amp; drop or click ↑ Import</span>
+        <span>未加载文件 - 拖放文件或点击“导入”</span>
       )}
       <div className="flex-1 min-w-0" />
       <button
         type="button"
         onClick={() => window.location.reload()}
-        title={`Build ${__APP_BUILD__} · Reload page`}
-        aria-label={`Reload page · Build ${__APP_BUILD__}`}
+        title={`构建 ${__APP_BUILD__} · 刷新页面`}
+        aria-label={`刷新页面 · 构建 ${__APP_BUILD__}`}
         className="shrink-0"
         style={{
           color: "inherit",
@@ -923,7 +914,7 @@ function ErrorToast({ message, onDismiss }: { message: string; onDismiss: () => 
       </span>
       <button
         onClick={onDismiss}
-        aria-label="Dismiss error"
+        aria-label="关闭错误提示"
         style={{
           background: "none",
           border: "none",

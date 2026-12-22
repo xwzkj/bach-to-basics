@@ -10,11 +10,11 @@ export type InstrumentId =
   | "honkytonk"; // Honky-Tonk Piano (Soundfont)
 
 export const INSTRUMENT_LABELS: Record<InstrumentId, string> = {
-  grand: "Grand",
-  bright: "Bright",
-  electric: "E-Piano",
-  harpsichord: "Harpsi",
-  honkytonk: "Honky",
+  grand: "三角钢琴",
+  bright: "明亮钢琴",
+  electric: "电钢琴",
+  harpsichord: "羽管键琴",
+  honkytonk: "走音钢琴",
 };
 
 // Minimal common interface shared by all smplr players. Exported so the
@@ -173,5 +173,25 @@ export class AudioEngine {
     } catch {
       /* ignore */
     }
+  }
+
+  private previewSeq = 0;
+
+  /**
+   * 示范/听音用的采样音，不经过 SyncEngine，因此不会触发 input:note:on。
+   * 返回取消句柄；time 为 AudioContext 绝对时间，可提前排程。
+   */
+  previewNote(midi: number, durationSeconds: number, velocity = 88, delaySeconds = 0) {
+    if (!this.player || !this._loaded) return null;
+    this.ctx?.resume();
+    const now = this.ctx?.currentTime ?? 0;
+    const stop = this.player.start({
+      note: midi,
+      velocity,
+      duration: Math.max(0.05, durationSeconds),
+      time: now + Math.max(0, delaySeconds),
+      stopId: `preview-${++this.previewSeq}`,
+    });
+    return typeof stop === "function" ? (stop as (time?: number) => void) : null;
   }
 }
