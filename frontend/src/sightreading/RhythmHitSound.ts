@@ -1,7 +1,7 @@
 import hitSoundUrl from "../assets/rhythm/click.ogg?url";
 
-/** 与 Phira 默认的 SFX 满音量相比稍收一点，避免盖住自动播放的钢琴。 */
-const HIT_SOUND_GAIN = 0.8;
+/** click.ogg 峰值接近 -0.7 dB，压到 0.3（约 -10.5 dB）避免刺耳或盖住自动钢琴。 */
+const HIT_SOUND_GAIN = 0.3;
 
 /**
  * PhiPack 的打击音效。每轮开始前解码一次，之后用户命中 tap / hold 时直接

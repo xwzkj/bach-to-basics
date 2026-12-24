@@ -82,9 +82,9 @@ export function rhythmAlphaTexEvent(
   meter: Meter,
   dynamics = false
 ): string {
-  // 不区分音高的练习用一条线的中性谱；中性谱号下单线对应 F4，
-  // 所有击拍音都画在线上。符杠、附点、休止和自动排版交给 AlphaTab。
-  const body = event.midi === null ? "r" : pitched ? noteName(event.midi) : "F4";
+  // 不区分音高的练习用一条线的中性谱；AlphaTab 的中性谱号单线锚在 step 0，
+  // 关闭默认移调（displayTranspositionPitch = 0）后对应 F5，所有击拍音都画在线上。
+  const body = event.midi === null ? "r" : pitched ? noteName(event.midi) : "F5";
   const duration = durationSpec(event.duration);
   const properties: string[] = [];
   if (duration.dot) properties.push("d");
@@ -128,11 +128,14 @@ export function buildRhythmAlphaTex({
     )
     .join(" | ");
 
+  // AlphaTab 的 AlphaTex 默认曲目是钢弦吉他（program 25），会在 \tuning piano 之后
+  // 仍把 displayTranspositionPitch 设成 -12，导致五线谱高一个八度；显式设为钢琴。
   return [
     "\\hideDynamics",
     "\\defaultBarNumberDisplay hide",
     "\\singleTrackTrackNamePolicy hidden",
     "\\track",
+    "\\instrument piano",
     `\\staff{score${pitched ? "" : " 1"}}`,
     "\\tuning piano",
     pitched ? "\\clef G2" : "\\clef neutral",

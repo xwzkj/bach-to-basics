@@ -82,6 +82,7 @@ const sampleEvents: RhythmEvent[] = [
 it("builds pitched AlphaTex for AlphaTab with 6/8, rests, dots and note names", () => {
   const tex = buildRhythmAlphaTex({ meter: "6/8", bars: [sampleEvents], pitched: true });
   expect(tex).toContain("\\staff{score}");
+  expect(tex).toContain("\\instrument piano");
   expect(tex).toContain("\\clef G2");
   expect(tex).toContain("\\ts (6 8)");
   expect(tex).toContain(":4 C4 {d}");
@@ -96,10 +97,34 @@ it("builds a single-line neutral rhythm staff and uses AlphaTab native rests", (
   expect(tex).toContain("\\staff{score 1}");
   expect(tex).toContain("\\clef neutral");
   expect(tex).not.toContain("\\clef G2");
-  expect(tex).toContain(":8 F4");
+  expect(tex).toContain("\\instrument piano");
+  expect(tex).toContain(":8 F5");
   expect(tex).toContain(":8 r");
   expect(buildRhythmAlphaTex({ meter: "4/4", bars: [[]], pitched: false })).toContain(":1 r");
   expect(buildRhythmAlphaTex({ meter: "6/8", bars: [[]], pitched: true })).toContain(":2 r {d}");
+});
+
+it("parses pitched and neutral AlphaTex without guitar octave transposition", async () => {
+  const alphaTab = await import("@coderline/alphatab");
+  const settings = new alphaTab.Settings();
+  const pitchedTex = buildRhythmAlphaTex({ meter: "6/8", bars: [sampleEvents], pitched: true });
+  const pitchedScore = alphaTab.importer.ScoreLoader.loadAlphaTex(pitchedTex, settings);
+  const pitchedStaff = pitchedScore.tracks[0].staves[0];
+  expect(pitchedStaff.displayTranspositionPitch).toBe(0);
+  const pitchedNotes = pitchedStaff.bars[0].voices[0].beats.flatMap((b) =>
+    b.notes.map((n) => n.displayValue)
+  );
+  expect(pitchedNotes).toEqual([60, 72, 67]);
+
+  const neutralTex = buildRhythmAlphaTex({ meter: "4/4", bars: [sampleEvents], pitched: false });
+  const neutralScore = alphaTab.importer.ScoreLoader.loadAlphaTex(neutralTex, settings);
+  const neutralStaff = neutralScore.tracks[0].staves[0];
+  expect(neutralStaff.displayTranspositionPitch).toBe(0);
+  const neutralNotes = neutralStaff.bars[0].voices[0].beats.flatMap((b) =>
+    b.notes.map((n) => n.displayValue)
+  );
+  // 中性谱单线位于 step 0，对应 MIDI 77（F5）
+  expect(neutralNotes).toEqual([77, 77, 77]);
 });
 
 it("joins page bars and adds strong/medium accents only when dynamics are on", () => {
@@ -183,7 +208,7 @@ it("writes triplet beat properties in AlphaTex", () => {
     { start: 1, duration: 1, midi: 60 },
   ];
   const tex = buildRhythmAlphaTex({ meter: "2/4", bars: [eighthTriplets], pitched: false });
-  expect(tex).toContain(":8 F4 {tu 3}");
+  expect(tex).toContain(":8 F5 {tu 3}");
   expect(tex).toContain(":8 r {tu 3}");
 
   const quarterTriplets: RhythmEvent[] = [0, TRIPLET_QUARTER_NOTE, TRIPLET_QUARTER_NOTE * 2].map(
